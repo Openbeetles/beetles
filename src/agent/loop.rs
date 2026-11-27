@@ -118,8 +118,6 @@ use super::deliberation::{
     TurnDeliberationInput,
 };
 
-type CapabilityPackageTextProvider = Arc<dyn Fn(&str, usize) -> Option<String> + Send + Sync>;
-
 /// 最大 ReAct 轮数（含首轮 chat），防止无限 tool 循环。
 const MAX_REACT_ROUNDS: usize = 10;
 const MAX_TOOL_PROTOCOL_REPAIR_ATTEMPTS: u8 = 1;
@@ -1775,7 +1773,6 @@ pub enum WorkerOutcome {
 pub struct AgentLoopConfig {
     pub runtime: crate::RuntimeServices,
     pub get_skill_descriptions: Arc<dyn Fn() -> String + Send + Sync>,
-    pub get_capability_package_text: CapabilityPackageTextProvider,
     pub tg_group_activation: Arc<str>,
     pub channel_capability_registry: Arc<crate::ChannelCapabilityRegistry>,
     pub strategy: AgentRunStrategy,
@@ -4087,7 +4084,6 @@ mod tests {
                 platform,
             },
             get_skill_descriptions: Arc::new(String::new),
-            get_capability_package_text: Arc::new(|_, _| None),
             tg_group_activation: Arc::from(""),
             channel_capability_registry: Arc::new(crate::build_channel_capability_registry(
                 &config, false,
@@ -4674,7 +4670,6 @@ mod tests {
             crate::memory::PromptParticipationPlan::embedded_first_turn_default()
         );
         assert!(!runtime_stage.has_tools);
-        assert!(runtime_stage.capability_package_text.is_none());
     }
 
     #[test]

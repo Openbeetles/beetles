@@ -22,15 +22,6 @@ use std::sync::Arc;
 
 pub const DEFAULT_LLM_TOOL_SPECS_MAX_TOTAL_LEN: usize = 32 * 1024;
 
-type LlmVisibilityOverlayProvider = Arc<
-    dyn Fn(
-            crate::bus::IngressKind,
-            &str,
-        ) -> crate::capability_package::CapabilityPackageToolPolicySet
-        + Send
-        + Sync,
->;
-
 struct RegisteredTool {
     tool: Box<dyn Tool>,
     llm_spec: LlmToolSpec,
@@ -122,7 +113,6 @@ pub struct ToolBridgeProposalAssessment {
 pub struct ToolRegistry {
     tools: IndexMap<&'static str, RegisteredTool>,
     execution_governance: Option<Arc<ToolExecutionGovernance>>,
-    llm_visibility_overlay_provider: Option<LlmVisibilityOverlayProvider>,
     llm_catalog_authority: Arc<ToolCatalogAuthority>,
     tool_protocol_authority: Arc<ToolProtocolAuthority>,
 }
@@ -138,7 +128,6 @@ impl ToolRegistry {
         Self {
             tools: IndexMap::new(),
             execution_governance: None,
-            llm_visibility_overlay_provider: None,
             llm_catalog_authority: Arc::new(ToolCatalogAuthority::default()),
             tool_protocol_authority: Arc::new(ToolProtocolAuthority::default()),
         }
@@ -150,10 +139,6 @@ impl ToolRegistry {
     ) -> Self {
         self.execution_governance = Some(execution_governance);
         self
-    }
-
-    pub fn set_llm_visibility_overlay_provider(&mut self, provider: LlmVisibilityOverlayProvider) {
-        self.llm_visibility_overlay_provider = Some(provider);
     }
 
     pub fn with_llm_catalog_authority(mut self, authority: Arc<ToolCatalogAuthority>) -> Self {
@@ -230,8 +215,7 @@ impl ToolRegistry {
         let Some(entry) = self.tools.get(name) else {
             return false;
         };
-        let overlay_set = self.llm_visibility_overlay_set(policy);
-        self.is_entry_llm_visible(entry, name, policy, overlay_set.as_ref())
+        self.is_entry_llm_visible(entry, name, policy)
     }
 
     /// 生成供 LLM 默认调用的 tool specs。
@@ -248,9 +232,8 @@ impl ToolRegistry {
     ) -> Vec<LlmToolSpec> {
         let mut out = Vec::with_capacity(self.tools.len());
         let mut len = 0usize;
-        let overlay_set = self.llm_visibility_overlay_set(policy);
         for (name, entry) in &self.tools {
-            if !self.is_entry_llm_visible(entry, name, policy, overlay_set.as_ref()) {
+            if !self.is_entry_llm_visible(entry, name, policy) {
                 continue;
             }
             let add_len = entry.llm_spec.name.len()
@@ -268,10 +251,9 @@ impl ToolRegistry {
 
     /// 当前上下文下是否存在至少一个可暴露给 LLM 的工具。
     pub fn has_llm_visible_tools(&self, policy: &ToolPolicyContext<'_>) -> bool {
-        let overlay_set = self.llm_visibility_overlay_set(policy);
-        self.tools.iter().any(|(name, entry)| {
-            self.is_entry_llm_visible(entry, name, policy, overlay_set.as_ref())
-        })
+        self.tools
+            .iter()
+            .any(|(name, entry)| self.is_entry_llm_visible(entry, name, policy))
     }
 
     /// 按 name 执行工具；args 超限返回 Error::Config；返回值在 Registry 内截断至 MAX_TOOL_RESULT_LEN。
@@ -464,9 +446,6 @@ impl ToolRegistry {
         let user_policy = ToolPolicyContext::new(crate::bus::IngressKind::User, "telegram");
         let system_policy = ToolPolicyContext::new(crate::bus::IngressKind::System, "telegram");
         let internal_policy = ToolPolicyContext::new(crate::bus::IngressKind::System, "cron");
-        let user_overlay_set = self.llm_visibility_overlay_set(&user_policy);
-        let system_overlay_set = self.llm_visibility_overlay_set(&system_policy);
-        let internal_overlay_set = self.llm_visibility_overlay_set(&internal_policy);
         let mut out = Vec::with_capacity(self.tools.len());
         for (name, entry) in &self.tools {
             let metadata = entry.metadata;
@@ -495,23 +474,12 @@ impl ToolRegistry {
                 approval_mode: shape.approval_mode.label().to_string(),
                 rollback_kind: shape.rollback_kind.label().to_string(),
                 requires_network: entry.requires_network,
-                llm_visible_user: self.is_entry_llm_visible(
-                    entry,
-                    name,
-                    &user_policy,
-                    user_overlay_set.as_ref(),
-                ),
-                llm_visible_system: self.is_entry_llm_visible(
-                    entry,
-                    name,
-                    &system_policy,
-                    system_overlay_set.as_ref(),
-                ),
+                llm_visible_user: self.is_entry_llm_visible(entry, name, &user_policy),
+                llm_visible_system: self.is_entry_llm_visible(entry, name, &system_policy),
                 llm_visible_internal_system: self.is_entry_llm_visible(
                     entry,
                     name,
                     &internal_policy,
-                    internal_overlay_set.as_ref(),
                 ),
                 governance_breaker_tripped: breaker_tripped,
                 governance_last_status: last_record.map(|record| record.status.label().to_string()),
@@ -528,10 +496,9 @@ impl ToolRegistry {
         &self,
         policy: &ToolPolicyContext<'_>,
     ) -> Vec<ToolBridgeCatalogEntry> {
-        let overlay_set = self.llm_visibility_overlay_set(policy);
         let mut out = Vec::new();
         for (name, entry) in &self.tools {
-            if !self.is_entry_llm_visible(entry, name, policy, overlay_set.as_ref()) {
+            if !self.is_entry_llm_visible(entry, name, policy) {
                 continue;
             }
             let shape = &entry.catalog_shape;
@@ -609,15 +576,6 @@ impl ToolRegistry {
                 &entry.capability_contract,
             ),
         }
-    }
-
-    fn llm_visibility_overlay_set(
-        &self,
-        policy: &ToolPolicyContext<'_>,
-    ) -> Option<crate::capability_package::CapabilityPackageToolPolicySet> {
-        self.llm_visibility_overlay_provider
-            .as_ref()
-            .map(|provider| provider(policy.ingress, policy.channel))
     }
 
     fn tool_entry(&self, tool_name: &str) -> Result<&RegisteredTool> {
@@ -848,7 +806,6 @@ impl ToolRegistry {
         entry: &RegisteredTool,
         tool_name: &str,
         policy: &ToolPolicyContext<'_>,
-        overlay_set: Option<&crate::capability_package::CapabilityPackageToolPolicySet>,
     ) -> bool {
         let Some(base_visibility) = self.llm_catalog_authority.get(tool_name) else {
             return false;
@@ -860,10 +817,7 @@ impl ToolRegistry {
         } else {
             base_visibility.user_llm
         };
-        let policy_visible = overlay_set.map_or(base_visible, |overlays| {
-            overlays.llm_visibility_for(tool_name, policy, base_visible)
-        });
-        policy_visible
+        base_visible
             && tool_effect_visible_in_mode(entry.catalog_shape.effect_class, policy)
             && self.runtime_capability_blocker(tool_name).is_none()
     }

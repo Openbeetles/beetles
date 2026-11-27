@@ -7,7 +7,6 @@
 
 mod app_runtime_support;
 
-use beetle::bus::IngressKind;
 #[cfg(any(
     test,
     target_arch = "xtensa",
@@ -92,8 +91,6 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
     target_os = "linux"
 ))]
 const DISPLAY_LIFECYCLE_OWNER: &str = "display";
-
-type CapabilityPackageTextProvider = Arc<dyn Fn(&str, usize) -> Option<String> + Send + Sync>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AgentHttpOpenFailureAction {
@@ -193,7 +190,6 @@ struct PreparedRuntimeAssembly {
     voice_event_channel: Option<VoiceEventChannel>,
     device_capability_registry: beetle::DeviceCapabilityRegistry,
     channel_capability_registry: Arc<beetle::ChannelCapabilityRegistry>,
-    capability_package_runtime_capabilities: Arc<beetle::CapabilityPackageRuntimeCapabilities>,
     network_governor: Arc<NetworkGovernor>,
     chat_streams: Arc<beetle::ChatStreamBroker>,
     #[cfg(feature = "config_api")]
@@ -214,7 +210,6 @@ struct HttpServerSpawnContext {
     platform: Arc<dyn Platform>,
     tool_registry: Arc<beetle::tools::ToolRegistry>,
     channel_capability_registry: Arc<beetle::ChannelCapabilityRegistry>,
-    capability_package_runtime_capabilities: Arc<beetle::CapabilityPackageRuntimeCapabilities>,
     inbound_depth: Arc<std::sync::atomic::AtomicUsize>,
     outbound_depth: Arc<std::sync::atomic::AtomicUsize>,
     memory_store: Arc<dyn beetle::memory::MemoryStore + Send + Sync>,
@@ -338,7 +333,6 @@ fn spawn_http_config_server(
                 ctx.platform,
                 ctx.tool_registry,
                 ctx.channel_capability_registry,
-                ctx.capability_package_runtime_capabilities,
                 ctx.inbound_depth,
                 ctx.outbound_depth,
                 ctx.memory_store,
@@ -356,7 +350,6 @@ fn spawn_http_config_server(
                 ctx.platform,
                 ctx.tool_registry,
                 ctx.channel_capability_registry,
-                ctx.capability_package_runtime_capabilities,
                 ctx.inbound_depth,
                 ctx.outbound_depth,
                 ctx.memory_store,
@@ -3574,7 +3567,7 @@ fn prepare_runtime_assembly(
     #[cfg(feature = "qq_channel")]
     let qq_ws_status = beetle::channels::new_shared_qq_ws_status();
     #[allow(unused_variables)]
-    let (mut registry, baidu_token_cache) = beetle::build_default_registry(&config, &runtime);
+    let (registry, baidu_token_cache) = beetle::build_default_registry(&config, &runtime);
 
     beetle::bootstrap::init_audio_if_enabled(&platform, &config);
     #[cfg(any(target_arch = "xtensa", target_arch = "riscv32"))]
@@ -3622,35 +3615,6 @@ fn prepare_runtime_assembly(
                 )
             });
     }
-    let capability_package_runtime_capabilities = Arc::new(
-        beetle::build_capability_package_runtime_capabilities(channel_capability_registry.as_ref()),
-    );
-    registry.set_llm_visibility_overlay_provider(Arc::new({
-        let state_fs = platform.state_fs();
-        let runtime_capabilities = Arc::clone(&capability_package_runtime_capabilities);
-        move |ingress, channel| {
-            let policy = beetle::ToolPolicyContext::new(ingress, channel);
-            match beetle::build_capability_package_tool_policy_set(
-                state_fs.as_ref(),
-                runtime_capabilities.as_ref(),
-                policy.channel,
-            ) {
-                Ok(set) => set,
-                Err(error) => {
-                    log::warn!(
-                        "[capability_package] failed to load tool policy overlays for {}:{}: {}",
-                        match policy.ingress {
-                            IngressKind::User => "user",
-                            IngressKind::System => "system",
-                        },
-                        policy.channel,
-                        error
-                    );
-                    beetle::CapabilityPackageToolPolicySet::default()
-                }
-            }
-        }
-    }));
     let registry = Arc::new(registry);
     let network_governor = Arc::new(NetworkGovernor::new(
         Arc::clone(&platform),
@@ -3727,7 +3691,6 @@ fn prepare_runtime_assembly(
         voice_event_channel,
         device_capability_registry,
         channel_capability_registry,
-        capability_package_runtime_capabilities,
         network_governor,
         chat_streams,
         #[cfg(feature = "config_api")]
@@ -3744,9 +3707,6 @@ fn start_support_planes(assembly: &mut PreparedRuntimeAssembly) -> beetle::Resul
             platform: Arc::clone(&assembly.runtime.platform),
             tool_registry: Arc::clone(&assembly.registry),
             channel_capability_registry: Arc::clone(&assembly.channel_capability_registry),
-            capability_package_runtime_capabilities: Arc::clone(
-                &assembly.capability_package_runtime_capabilities,
-            ),
             inbound_depth: Arc::clone(&assembly.bus.user_inbound_depth),
             outbound_depth: Arc::clone(&assembly.bus.outbound_depth),
             memory_store: Arc::clone(&assembly.runtime.memory_store),
@@ -4291,32 +4251,6 @@ fn start_agent_plane(
             }
         }
     });
-    let get_capability_package_text: CapabilityPackageTextProvider = Arc::new({
-        let state_fs = assembly.runtime.platform.state_fs();
-        let runtime_capabilities = Arc::clone(&assembly.capability_package_runtime_capabilities);
-        move |channel, max_chars| {
-            if max_chars == 0 {
-                return None;
-            }
-            match beetle::build_capability_package_runtime_prompt_bundle(
-                state_fs.as_ref(),
-                runtime_capabilities.as_ref(),
-                channel,
-                max_chars,
-            ) {
-                Ok(bundle) if !bundle.text.trim().is_empty() => Some(bundle.text),
-                Ok(_) => None,
-                Err(error) => {
-                    log::warn!(
-                        "[capability_package] failed to load runtime prompt bundle for {}: {}",
-                        channel,
-                        error
-                    );
-                    None
-                }
-            }
-        }
-    });
     let enabled_channel =
         beetle::normalize_compiled_enabled_channel(assembly.config.enabled_channel.as_str());
     let typing_notifier: Option<Box<dyn beetle::TypingNotifier>> = assembly
@@ -4369,7 +4303,6 @@ fn start_agent_plane(
     let agent_config = Arc::new(beetle::AgentLoopConfig {
         runtime: assembly.runtime.clone(),
         get_skill_descriptions,
-        get_capability_package_text,
         tg_group_activation: Arc::<str>::from(assembly.config.tg_group_activation.as_str()),
         channel_capability_registry: Arc::clone(&assembly.channel_capability_registry),
         strategy: agent_strategy,
@@ -4389,7 +4322,6 @@ fn start_agent_plane(
             Arc::clone(&assembly.runtime.platform),
             Arc::clone(&assembly.registry),
             Arc::clone(&assembly.channel_capability_registry),
-            Arc::clone(&assembly.capability_package_runtime_capabilities),
             Some(Arc::clone(&assembly.bus.user_inbound_depth)),
             Some(Arc::clone(&assembly.bus.outbound_depth)),
         );

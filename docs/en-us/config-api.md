@@ -1075,99 +1075,9 @@ Success response: `200 application/json`
 ]
 ```
 
-**GET /api/capability_packages**
-
-Purpose: read capability-package status.
-
-Auth: `Activated`
-
-Success response: `200 application/json`
-
-Top-level fields:
-
-- `installed`
-- `enabled`
-- `active_now`
-- `workflow_count`
-- `skill_fragment_count`
-- `policy_overlay_count`
-- `asset_count`
-- `packages`
-
-Each item in `packages` contains:
-
-- `package_id`
-- `version`
-- `display_name`
-- `enabled`
-- `compatible_now`
-- `requirements_satisfied`
-- `workflow_count`
-- `skill_fragment_count`
-- `policy_count`
-- `asset_count`
-- `required_capabilities`
-- `missing_capabilities`
-- `channel_compatibility`
-- `rollback_available`
-
-**POST /api/capability_packages**
-
-Purpose: install, enable, disable, uninstall, or roll back a capability package.
-
-Auth: `Pairing code + CSRF`
-
-Request body: `application/json`
-
-Enable, disable, uninstall, rollback:
-
-```json
-{
-  "op": "enable",
-  "package_id": "package_id"
-}
-```
-
-Install:
-
-```json
-{
-  "op": "install",
-  "payload": {
-    "manifest": {
-      "package_id": "package_id",
-      "version": "1.0.0",
-      "display_name": "Package name"
-    },
-    "skills": [],
-    "workflows": [],
-    "policies": [],
-    "assets": [],
-    "enable_on_install": true
-  }
-}
-```
-
-Current public `op` values:
-
-- `install`
-- `enable`
-- `disable`
-- `uninstall`
-- `rollback`
-
-Success response: `200 application/json`
-
-```json
-{
-  "ok": true,
-  "outcome": {}
-}
-```
-
 **GET /api/skills**
 
-Purpose: list skills, or read one skill file.
+Purpose: list built-in static skills, or read their embedded content. Runtime learned skills and capability atoms are not listed here.
 
 Auth: `Activated`
 
@@ -1182,42 +1092,35 @@ List-mode success response: `200 application/json`
 {
   "skills": [
     {
-      "name": "example",
+      "name": "office-suite-doctrine",
       "enabled": true
     }
   ],
   "order": [
-    "example"
+    "office-suite-doctrine"
   ]
 }
 ```
 
 Single-skill success response: `200 text/plain`
 
-The response body is the skill file content.
+The response body is the read-only embedded skill content. The list response `order` contains enabled built-in skills only.
+
+See [Skills](skills.md) for the skill model.
 
 **POST /api/skills**
 
-Purpose: write skill content, enable or disable a skill, or reorder skills.
+Purpose: enable, disable, or reorder built-in static skills. Content ships with the program; creating, editing, deleting, and URL importing skills on the device are unsupported.
 
 Auth: `Pairing code + CSRF`
 
-Three request forms are supported:
-
-Write content:
-
-```json
-{
-  "name": "example",
-  "content": "# Skill"
-}
-```
+The request body supports the following two forms; `content` and other extra fields are rejected.
 
 Enable or disable:
 
 ```json
 {
-  "name": "example",
+  "name": "office-suite-doctrine",
   "enabled": false
 }
 ```
@@ -1227,52 +1130,8 @@ Reorder:
 ```json
 {
   "order": [
-    "example",
-    "another"
+    "office-suite-doctrine"
   ]
-}
-```
-
-Success response: `200 application/json`
-
-```json
-{
-  "ok": true
-}
-```
-
-**DELETE /api/skills**
-
-Purpose: delete one skill.
-
-Auth: `Pairing code + CSRF`
-
-Query parameter: `name`
-
-Success response: `200 application/json`
-
-```json
-{
-  "ok": true
-}
-```
-
-Common failures:
-
-- `404`: skill not found.
-
-**POST /api/skills/import**
-
-Purpose: import a skill from a URL.
-
-Auth: `Pairing code + CSRF`
-
-Request body: `application/json`
-
-```json
-{
-  "url": "https://example.com/skill.md",
-  "name": "imported-skill"
 }
 ```
 

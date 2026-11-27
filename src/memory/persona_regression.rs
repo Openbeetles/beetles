@@ -296,7 +296,6 @@ fn assemble_persona_regression_system(
         governed_memory_evidence_text: case.governed_memory_evidence_text,
         background_governance_text: None,
         programmable_reasoning_intent_text: None,
-        capability_package_text: None,
         summary_text: None,
         recent_messages: None,
         runtime: None,

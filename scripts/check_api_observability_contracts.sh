@@ -197,8 +197,7 @@ for route in \
 done
 
 for route in \
-  ROUTE_MEMORY_MAINTENANCE \
-  ROUTE_SKILLS_IMPORT; do
+  ROUTE_MEMORY_MAINTENANCE; do
   require_rust_test_pattern \
     default_config_ui_route_allowlist_stays_cached_lightweight \
     "\\(\"POST\", ${route}\\)" \

@@ -118,12 +118,7 @@ mod tests {
     fn read_body_bytes_impl_does_not_preallocate_route_max_without_content_length() {
         let payload = b"small";
         let mut cursor = payload.as_slice();
-        let body = read_body_bytes_impl(
-            &mut cursor,
-            None,
-            crate::capability_package::MAX_CAPABILITY_PACKAGE_HTTP_BODY_LEN,
-        )
-        .expect("read body");
+        let body = read_body_bytes_impl(&mut cursor, None, POST_BODY_MAX_LEN).expect("read body");
 
         assert!(!body.is_external_preferred());
         assert_eq!(body.as_ref(), payload);

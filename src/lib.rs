@@ -3,7 +3,6 @@
 
 mod build_info;
 mod build_package;
-pub mod capability_package;
 pub mod channel_capability;
 pub mod channel_catalog;
 pub mod chat_stream;
@@ -23,15 +22,6 @@ pub use build_package::{
     BUILD_PACKAGE_PROFILE_LINUX_FULL, BUILD_PACKAGE_PROFILE_SENSOR, BUILD_PACKAGE_PROFILE_VISION,
     BUILD_PACKAGE_PROFILE_VISION_SENSOR, BUILD_PACKAGE_PROFILE_VOICE,
     BUILD_PACKAGE_PROFILE_VOICE_SENSOR, BUILD_PACKAGE_PROFILE_VOICE_VISION,
-};
-pub use capability_package::{
-    build_capability_package_operator_snapshot, build_capability_package_runtime_capabilities,
-    build_capability_package_runtime_prompt_bundle, build_capability_package_tool_policy_set,
-    install_capability_package, rollback_capability_package, set_capability_package_enabled,
-    uninstall_capability_package, CapabilityPackageInstallPayload, CapabilityPackageOperationKind,
-    CapabilityPackageOperationOutcome, CapabilityPackageOperatorSnapshot,
-    CapabilityPackageRuntimeCapabilities, CapabilityPackageRuntimePromptBundle,
-    CapabilityPackageToolPolicySet, MAX_CAPABILITY_PACKAGE_HTTP_BODY_LEN,
 };
 pub use channel_capability::{
     build_channel_capability_registry, build_channel_capability_snapshots,

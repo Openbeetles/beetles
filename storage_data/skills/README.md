@@ -1,13 +1,12 @@
-# Skills directory
+# Learned skills / 学习技能存储
 
-Copy or symlink skill markdown files from `storage_data/skills/` if needed (e.g. daily-briefing.md, weather.md).
+此目录仅存放运行时 skill 和能力原子。内置静态技能由
+`src/skills/builtin.rs` 从 `skills/office-suite-doctrine/runtime.md` 编译进程序，
+不依赖此目录中的副本，也不能通过可写存储覆盖。
 
-Authoring source for the official office doctrine skill lives in:
+This directory stores runtime skills and capability atoms only. Built-in static
+skills are embedded from `skills/office-suite-doctrine/runtime.md` by
+`src/skills/builtin.rs`; writable files cannot override them.
 
-- `skills/office-suite-doctrine/`
-
-The deployed Beetle runtime artifact is:
-
-- `storage_data/skills/office-suite-doctrine.md`
-
-**安全约定 / Safety:** 命名禁止 `..`、`/`、`\`；单文件最大 32 KiB（`MAX_SKILL_CONTENT_LEN`），总数最多 64 个（`MAX_SKILL_COUNT`）。内容请勿包含高风险 shell 片段（如 `rm -rf /`、`curl | sh`），加载失败不阻塞启动。
+历史外部静态文件不再加载；升级不会删除已有学习数据。
+Legacy external static files are no longer loaded. Upgrades do not delete learned data.

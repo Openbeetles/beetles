@@ -37,6 +37,18 @@ pub const ESP_SR_WAKENET_THRESHOLD_PROFILE: EspSrWakeThresholdProfile = EspSrWak
     threshold: Some(0.40),
 };
 
+/// Single-variable live-test profile: force a true single-mic WakeNet feed.
+///
+/// Real-device logs (`target/esp-live/.../serial.log`) showed the
+/// `dual_mic_zero_ref` path declares a 3-channel `MMR` feed whose secondary
+/// "mic" merely duplicates ch0 and whose reference slot is permanently
+/// zero-filled (`aec_init=false`, `ref_avg_pm=0`). That malformed array
+/// depressed WakeNet confidence and produced phantom triggers on the dead
+/// reference channel (`trigger_channel_id=2`). Until a real AEC reference is
+/// wired, feed WakeNet one real mic (`"M"`). Set back to `false` to restore the
+/// codec-secondary feed.
+pub const ESP_SR_WAKENET_FORCE_MONO_INPUT: bool = true;
+
 const BEETLE_WN_OK: c_int = 0;
 const BEETLE_WN_DETECTED: c_int = 1;
 const ESP_SR_WAKENET_THRESHOLD_MIN: f32 = 0.4;
@@ -66,10 +78,16 @@ pub struct EspSrWakeBackend {
 
 impl EspSrWakeBackend {
     pub fn from_audio_config(audio: &AudioSegment) -> Result<Self, &'static str> {
-        Self::new(
-            audio.microphone.sample_rate.max(8_000),
-            crate::config::audio_uses_es7210_codec_input(audio),
-        )
+        // Single-variable live-test: when ESP_SR_WAKENET_FORCE_MONO_INPUT is set,
+        // ignore the ES7210 codec-secondary channel and feed WakeNet one real mic
+        // ("M") instead of the dual_mic_zero_ref MMR feed. DET_MODE/threshold are
+        // intentionally left unchanged so this profile moves exactly one variable.
+        let use_reference = if ESP_SR_WAKENET_FORCE_MONO_INPUT {
+            false
+        } else {
+            crate::config::audio_uses_es7210_codec_input(audio)
+        };
+        Self::new(audio.microphone.sample_rate.max(8_000), use_reference)
     }
 
     pub fn new(input_sample_rate_hz: u32, use_reference: bool) -> Result<Self, &'static str> {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listSkills } from "./skills.ts";
+import { listSkills, postSkill } from "./skills.ts";
 
 function jsonResponse(body: unknown, init?: ResponseInit): Response {
   return new Response(JSON.stringify(body), {
@@ -52,6 +52,34 @@ test("listSkills treats malformed wrappers as an empty list", async () => {
       skills: [],
       order: [],
     });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("postSkill preserves an explicit disabled state without content mutation", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: { url: string; method: string; body: unknown }[] = [];
+  globalThis.fetch = (async (input, init) => {
+    calls.push({
+      url: String(input),
+      method: init?.method ?? "GET",
+      body: JSON.parse(String(init?.body)),
+    });
+    return jsonResponse({ ok: true });
+  }) as typeof fetch;
+
+  try {
+    const result = await postSkill("http://device", "123456", {
+      name: "office-suite-doctrine",
+      enabled: false,
+    });
+    assert.equal(result.ok, true);
+    assert.deepEqual(calls, [{
+      url: "http://device/api/skills",
+      method: "POST",
+      body: { name: "office-suite-doctrine", enabled: false },
+    }]);
   } finally {
     globalThis.fetch = originalFetch;
   }

@@ -169,3 +169,11 @@ npm run tauri build
 
 A built version can be published to GitHub Pages.
 If you maintain the web release, use the repository Pages settings and workflow for that deployment.
+
+### Built-in skills
+
+The Skills page lists static skills bundled with the device software. You can read
+skill content and enable or disable each skill. Content is read-only: creating,
+editing, deleting, and importing skills from a URL are not supported. Runtime
+skills and capability atoms remain part of the device runtime governance rather
+than this static-skill list.

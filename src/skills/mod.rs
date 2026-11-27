@@ -4,10 +4,12 @@
 use crate::error::{Error, Result};
 use crate::platform::{SkillMetaStore, SkillStorage};
 
+mod builtin;
 mod capability_atoms;
 mod prompt_cache;
 mod runtime;
 
+pub use builtin::{builtin_skill_content, builtin_skill_names};
 pub use capability_atoms::{
     build_capability_atom_operator_summary, export_capability_atom_exchange_envelope,
     import_capability_atom_exchange_envelope, is_capability_atom_name,
@@ -361,17 +363,6 @@ pub fn runtime_skill_name_for_topic(topic: &str) -> String {
         "{RUNTIME_SKILL_PREFIX}{}",
         suffix.chars().take(40).collect::<String>()
     )
-}
-
-/// 删除指定 skill 文件。
-pub fn delete_skill(storage: &dyn SkillStorage, name: &str) -> Result<()> {
-    if !is_skill_name_valid(name) {
-        return Err(Error::config(
-            "delete_skill",
-            "skill name empty or contains .. / \\",
-        ));
-    }
-    storage.remove(name)
 }
 
 #[cfg(test)]

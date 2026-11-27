@@ -111,11 +111,9 @@ export function useDeviceApi() {
         list: (options?: skillsApi.SkillsListOptions) =>
           skillsApi.listSkills(baseUrl ?? '', pairingCode ?? undefined, options),
         getContent: (name: string) => skillsApi.getSkillContent(baseUrl ?? '', name, pairingCode ?? undefined),
-        post: (body: { name: string; enabled?: boolean; content?: string }) =>
+        post: (body: { name: string; enabled: boolean }) =>
           skillsApi.postSkill(baseUrl ?? '', (pairingCode ?? '').trim(), body),
-        delete: (name: string) => skillsApi.deleteSkill(baseUrl ?? '', (pairingCode ?? '').trim(), name),
-        import: (url: string, name: string) =>
-          skillsApi.importSkill(baseUrl ?? '', (pairingCode ?? '').trim(), url, name),
+
       },
       system: {
         health: () => systemApi.getHealth(baseUrl ?? ''),

@@ -1119,27 +1119,6 @@ fn dispatch_impl(
             let r = handlers::memory_maintenance::post(ctx, body_str);
             Ok(api_to_out(r))
         }
-        Some(RouteHandler::CapabilityPackagesGet) => {
-            if let Some(r) = auth::require_activated(store) {
-                return Ok(api_to_out(r));
-            }
-            let body = handlers::capability_packages::get(ctx)
-                .map_err(|e| err_other("http_router_dispatch", e))?;
-            Ok(OutgoingResponse::json(
-                200,
-                "OK",
-                CORS_HEADERS,
-                body.into_bytes(),
-            ))
-        }
-        Some(RouteHandler::CapabilityPackagesPost) => {
-            if let Some(o) = guard_pairing_csrf(store, uri, &incoming.headers) {
-                return Ok(o);
-            }
-            let body_str = read_route_body(&incoming.body, route_body_mode)?;
-            let r = handlers::capability_packages::post(ctx, body_str);
-            Ok(api_to_out(r))
-        }
         Some(RouteHandler::SkillsGet) => {
             if let Some(r) = auth::require_activated(store) {
                 return Ok(api_to_out(r));
@@ -1167,30 +1146,6 @@ fn dispatch_impl(
             }
             let body_str = read_route_body(&incoming.body, route_body_mode)?;
             let r = handlers::skills::post(ctx, body_str);
-            Ok(api_to_out(r))
-        }
-        Some(RouteHandler::SkillsDelete) => {
-            if let Some(o) = guard_pairing_csrf(store, uri, &incoming.headers) {
-                return Ok(o);
-            }
-            let name = match common::name_from_uri(uri) {
-                Some(n) => n,
-                None => {
-                    return Ok(api_to_out(ApiResponse::err_400_key(
-                        "skill.name_query_required",
-                    )));
-                }
-            };
-            let r = handlers::skills::delete(ctx, &name);
-            Ok(api_to_out(r))
-        }
-        Some(RouteHandler::SkillsImportPost) => {
-            if let Some(o) = guard_pairing_csrf(store, uri, &incoming.headers) {
-                return Ok(o);
-            }
-            let body_str = read_route_body(&incoming.body, route_body_mode)?;
-            let r = handlers::skills::import(ctx, body_str)
-                .map_err(|e| err_other("http_router_dispatch", e))?;
             Ok(api_to_out(r))
         }
         Some(RouteHandler::RestartPost) => {

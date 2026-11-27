@@ -16,17 +16,12 @@ pub(crate) struct LinuxHttpServerSpec {
     pub worker_count: usize,
 }
 
-pub(crate) fn default_linux_max_body_bytes(path: &str, method: &str) -> usize {
+pub(crate) fn default_linux_max_body_bytes(method: &str) -> usize {
     let method = method.to_ascii_uppercase();
     if matches!(method.as_str(), "GET" | "OPTIONS" | "HEAD" | "DELETE") {
         return 0;
     }
-    match path {
-        "/api/capability_packages" => {
-            crate::capability_package::MAX_CAPABILITY_PACKAGE_HTTP_BODY_LEN
-        }
-        _ => common::POST_BODY_MAX_LEN,
-    }
+    common::POST_BODY_MAX_LEN
 }
 
 pub(crate) fn run_linux_http_server<H, A>(
@@ -92,7 +87,7 @@ fn handle_linux_request<H, A>(
     for header in request.headers() {
         headers.push((header.field.to_string(), header.value.as_str().to_string()));
     }
-    let max_body = default_linux_max_body_bytes(&path, &method);
+    let max_body = default_linux_max_body_bytes(&method);
     let mut body = Vec::new();
     if max_body > 0 {
         if let Err(error) = request

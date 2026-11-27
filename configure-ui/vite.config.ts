@@ -32,10 +32,7 @@ export default defineConfig({
     target: tauriTarget,
     minify: !process.env.TAURI_ENV_DEBUG ? 'esbuild' : false,
     sourcemap: !!process.env.TAURI_ENV_DEBUG,
-    /**
-     * 技能富编辑器已拆成独立懒加载链；将警戒线校准到该受控 vendor 块之上，
-     * 继续拦截更大的异常回归，同时避免 500 kB 默认阈值对按需编辑器资源误报。
-     */
+    // 保持现有产物体积预算；聊天与技能查看共享 Markdown 渲染依赖。
     chunkSizeWarningLimit: 1200,
     rollupOptions: {
       output: {
@@ -52,15 +49,6 @@ export default defineConfig({
             return 'i18n-vendor'
           }
           if (
-            id.includes('node_modules/@mdxeditor/') ||
-            id.includes('node_modules/lexical') ||
-            id.includes('node_modules/@lexical/') ||
-            id.includes('node_modules/prosemirror') ||
-            id.includes('node_modules/yjs')
-          ) {
-            return 'skill-editor-vendor'
-          }
-          if (
             id.includes('node_modules/mdast') ||
             id.includes('node_modules/micromark') ||
             id.includes('node_modules/remark') ||
@@ -70,7 +58,7 @@ export default defineConfig({
             id.includes('node_modules/hast') ||
             id.includes('node_modules/vfile')
           ) {
-            return 'skill-editor-markdown'
+            return 'markdown-vendor'
           }
         },
       },

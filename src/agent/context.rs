@@ -91,7 +91,6 @@ pub struct ContextParams<'a> {
     pub governed_memory_evidence_text: Option<&'a str>,
     pub background_governance_text: Option<&'a str>,
     pub programmable_reasoning_intent_text: Option<&'a str>,
-    pub capability_package_text: Option<&'a str>,
     pub summary_text: Option<&'a str>,
     pub recent_messages: Option<&'a [SessionMessage]>,
     pub runtime: Option<RuntimeContext>,
@@ -427,7 +426,7 @@ pub fn estimate_post_memory_system_tail_len(params: PostMemoryTailParams<'_>) ->
 /// 根据入站 PcMsg 与 store 构建 (system, messages)，供 LlmClient.chat 使用。
 ///
 /// **system 组成顺序**：Reply Priority → Constitutional Stack → MEMORY base prompt
-/// → Active Task Context → Governed Memory Evidence → Reply Law → capability package
+/// → Active Task Context → Governed Memory Evidence → Reply Law
 /// → Background Governance → optional daily notes → skills / tool constraint / runtime / group hint
 /// → output contract → opportunistic structured markers；总长 ≤ system_max_len。
 /// **截断策略**：base prompt 在单个 `String` 中按预算直接构造；skills/约束追加后若超限则按字符边界截断。
@@ -457,10 +456,6 @@ enum ContextAssemblyMode {
 }
 
 impl ContextAssemblyMode {
-    fn include_capability_package_text(self) -> bool {
-        matches!(self, Self::LinuxFull)
-    }
-
     fn include_background_governance_section(self) -> bool {
         matches!(self, Self::LinuxFull)
     }
@@ -597,11 +592,6 @@ fn build_context_inner(
         append_reply_law_constraint(&mut system, base_max);
     } else {
         let _ = push_if_fits(&mut system, REPLY_LAW_MINI_CONSTRAINT, base_max);
-    }
-    if mode.include_capability_package_text() {
-        if let Some(capability_package_text) = p.capability_package_text {
-            let _ = append_capped_section(&mut system, "\n\n", capability_package_text, base_max);
-        }
     }
     let _ = append_projection_section(
         &mut system,
@@ -833,7 +823,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1031,7 +1020,6 @@ mod tests {
             active_task_context_text: None,
             governed_memory_evidence_text: None,
             background_governance_text: None,
-            capability_package_text: Some(&"capability".repeat(128)),
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1085,7 +1073,6 @@ mod tests {
             active_task_context_text: Some(&"task".repeat(128)),
             governed_memory_evidence_text: Some(&"memory".repeat(128)),
             background_governance_text: Some(&"background".repeat(128)),
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1156,7 +1143,6 @@ mod tests {
                 "## Relationship Portfolio\n- qq:chat-1 state=maintain inheritance=guarded\n\n## World Snapshot\nOuter scene now: Wednesday 18:00-18:59, evening.\n\n## World Sense\nCurrent scene: quiet but active chat.\n\n## Self State\nMemory pressure: Cautious\n\n## Autonomy Strategy\nCurrent mode: consolidate\n\n## Outer Voice\nTone: calm, deliberate, warm at the edge.\n\n## Mental Privacy Boundary\nDo not leak private layers.",
             ),
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1212,7 +1198,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1267,7 +1252,6 @@ mod tests {
                 "## Relationship Portfolio\n- telegram:chat-1 state=repair inheritance=limited\n\n## Outer Voice\nRelational response style: warm but firm\n\n## Mental Privacy Boundary\nRelational boundary state: trust=52",
             ),
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1335,7 +1319,6 @@ mod tests {
                 "## Mental Privacy Boundary\nProtected targets include inner_life and private_docs.inner_journal",
             ),
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1398,7 +1381,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1466,7 +1448,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1523,7 +1504,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1572,7 +1552,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1587,7 +1566,7 @@ mod tests {
     }
 
     #[test]
-    fn build_context_esp_user_turn_skips_capability_package_but_keeps_governed_memory_evidence() {
+    fn build_context_esp_user_turn_keeps_governed_memory_evidence() {
         let msg = PcMsg::new_inbound("qq_channel", "chat-1", "继续", false).expect("pcmsg");
         let memory = StubMemoryStore {
             memory: "MEMORY".to_string(),
@@ -1620,7 +1599,6 @@ mod tests {
             ),
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: Some("## Capability Package\ncamera enabled"),
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1630,7 +1608,6 @@ mod tests {
         .expect("context");
 
         assert!(system.contains("## Governed Memory Evidence"));
-        assert!(!system.contains("## Capability Package"));
     }
 
     #[test]
@@ -1667,7 +1644,6 @@ mod tests {
             ),
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1716,7 +1692,6 @@ mod tests {
                 "## Background Governance\nrelationship portfolio\nouter voice\nmental privacy",
             ),
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1734,103 +1709,6 @@ mod tests {
         assert!(!system.contains("raw self continuity fragment"));
         assert!(!system.contains("raw private garden fragment"));
         assert!(!system.contains("raw private workspace fragment"));
-    }
-
-    #[test]
-    fn build_context_linux_user_turn_keeps_capability_package_when_present() {
-        let msg = PcMsg::new_inbound("qq_channel", "chat-1", "继续", false).expect("pcmsg");
-        let memory = StubMemoryStore {
-            memory: "MEMORY".to_string(),
-            daily_notes: Vec::new(),
-        };
-        let session = StubSessionStore;
-        let important = StubImportantMessageStore::default();
-
-        let (system, _) = build_context(&ContextParams {
-            msg: &msg,
-            memory_system_kind: crate::memory::MemorySystemKind::LinuxFull,
-            memory: &memory,
-            session: &session,
-            important_message_store: &important,
-            has_tools: false,
-            skill_descriptions: "",
-            system_max_len: 1600,
-            messages_max_len: 256,
-            recent_messages_limit: 8,
-            group_activation: "always",
-            emotion_signal_suffix: None,
-            memory_health_text: None,
-            constitutional_stack_text: Some("## Self-Authored Core\nIdentity anchor: board beetle"),
-            subject_state_text: None,
-            deliberation_gate_text: None,
-            soul_feedback_projection_text: None,
-            active_task_context_text: Some("## Active Task Context\nResume the current task."),
-            governed_memory_evidence_text: Some(
-                "## Governed Memory Evidence\nCompressed long-term memory.",
-            ),
-            background_governance_text: None,
-            programmable_reasoning_intent_text: None,
-            capability_package_text: Some("## Capability Package\ncamera enabled"),
-            summary_text: None,
-            recent_messages: None,
-            runtime: None,
-            include_daily_notes: false,
-            llm_hint: "",
-        })
-        .expect("context");
-
-        assert!(system.contains("## Capability Package"));
-    }
-
-    #[test]
-    fn build_context_large_capability_package_cannot_drop_reply_law() {
-        let msg =
-            PcMsg::new_inbound("qq_channel", "chat-1", "你怎么看你自己", false).expect("pcmsg");
-        let memory = StubMemoryStore {
-            memory: "MEMORY".to_string(),
-            daily_notes: Vec::new(),
-        };
-        let session = StubSessionStore;
-        let important = StubImportantMessageStore::default();
-        let large_capability = format!("## Capability Package\n{}", "camera enabled\n".repeat(120));
-
-        let (system, _) = build_context(&ContextParams {
-            msg: &msg,
-            memory_system_kind: crate::memory::MemorySystemKind::LinuxFull,
-            memory: &memory,
-            session: &session,
-            important_message_store: &important,
-            has_tools: false,
-            skill_descriptions: "",
-            system_max_len: 1800,
-            messages_max_len: 256,
-            recent_messages_limit: 8,
-            group_activation: "always",
-            emotion_signal_suffix: None,
-            memory_health_text: None,
-            constitutional_stack_text: Some("## Self-Authored Core\nIdentity anchor: board beetle"),
-            subject_state_text: Some(
-                "Identity: board beetle\nSubjective: self=bounded and grounded",
-            ),
-            deliberation_gate_text: None,
-            soul_feedback_projection_text: None,
-            active_task_context_text: Some("## Active Task Context\nResume the current task."),
-            governed_memory_evidence_text: Some(
-                "## Governed Memory Evidence\nCompressed long-term memory.",
-            ),
-            background_governance_text: None,
-            programmable_reasoning_intent_text: None,
-            capability_package_text: Some(&large_capability),
-            summary_text: None,
-            recent_messages: None,
-            runtime: None,
-            include_daily_notes: false,
-            llm_hint: "",
-        })
-        .expect("context");
-
-        assert!(system.contains("## Reply Law"));
-        assert!(system.contains("bounded subject-state or constitutional evidence"));
     }
 
     #[test]
@@ -1873,7 +1751,6 @@ mod tests {
             governed_memory_evidence_text: Some(&large_governed),
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1929,7 +1806,6 @@ mod tests {
             governed_memory_evidence_text: None,
             background_governance_text: None,
             programmable_reasoning_intent_text: None,
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,
@@ -1981,7 +1857,6 @@ mod tests {
             programmable_reasoning_intent_text: Some(
                 "Kind: engineering_synthesis\nStrategy: require_native_tool_round\nSummary: Compile runtime evidence before answering.",
             ),
-            capability_package_text: None,
             summary_text: None,
             recent_messages: None,
             runtime: None,

@@ -7,12 +7,12 @@ use crate::platform::csrf;
 use crate::platform::http_server::common::{self, ApiResponse};
 #[cfg(any(test, target_arch = "xtensa", target_arch = "riscv32"))]
 use crate::platform::http_server::router::catalog::{
-    HttpRouteSpec, OperatorRouteAccess, RouteMethod, ROUTE_CAPABILITY_PACKAGES,
-    ROUTE_CHANNEL_CONNECTIVITY, ROUTE_CONFIG_AUDIO, ROUTE_CONFIG_CHANNELS, ROUTE_CONFIG_DISPLAY,
-    ROUTE_CONFIG_HARDWARE, ROUTE_CONFIG_LLM, ROUTE_CONFIG_RESET, ROUTE_CONFIG_SYSTEM,
-    ROUTE_DIAGNOSE, ROUTE_HARDWARE_DISCOVERY, ROUTE_MEMORY_MAINTENANCE, ROUTE_MEMORY_STATUS,
-    ROUTE_METRICS, ROUTE_OPERATOR_STATUS, ROUTE_OPERATOR_WINDOW, ROUTE_RESOURCE, ROUTE_RESTART,
-    ROUTE_SESSIONS, ROUTE_SKILLS, ROUTE_SKILLS_IMPORT, ROUTE_SYSTEM_INFO, ROUTE_TOOLS,
+    HttpRouteSpec, OperatorRouteAccess, RouteMethod, ROUTE_CHANNEL_CONNECTIVITY,
+    ROUTE_CONFIG_AUDIO, ROUTE_CONFIG_CHANNELS, ROUTE_CONFIG_DISPLAY, ROUTE_CONFIG_HARDWARE,
+    ROUTE_CONFIG_LLM, ROUTE_CONFIG_RESET, ROUTE_CONFIG_SYSTEM, ROUTE_DIAGNOSE,
+    ROUTE_HARDWARE_DISCOVERY, ROUTE_MEMORY_MAINTENANCE, ROUTE_MEMORY_STATUS, ROUTE_METRICS,
+    ROUTE_OPERATOR_STATUS, ROUTE_OPERATOR_WINDOW, ROUTE_RESOURCE, ROUTE_RESTART, ROUTE_SESSIONS,
+    ROUTE_SKILLS, ROUTE_SYSTEM_INFO, ROUTE_TOOLS,
 };
 use crate::platform::pairing;
 use crate::platform::ConfigStore;
@@ -73,10 +73,7 @@ fn route_auth_response(
         | (RouteMethod::Post, ROUTE_SESSIONS)
         | (RouteMethod::Delete, ROUTE_SESSIONS)
         | (RouteMethod::Post, ROUTE_MEMORY_MAINTENANCE)
-        | (RouteMethod::Post, ROUTE_CAPABILITY_PACKAGES)
         | (RouteMethod::Post, ROUTE_SKILLS)
-        | (RouteMethod::Delete, ROUTE_SKILLS)
-        | (RouteMethod::Post, ROUTE_SKILLS_IMPORT)
         | (RouteMethod::Post, ROUTE_RESTART)
         | (RouteMethod::Post, ROUTE_CONFIG_RESET) => require_pairing_csrf(store, uri, headers),
         (RouteMethod::Get, ROUTE_HARDWARE_DISCOVERY) | (RouteMethod::Get, ROUTE_SESSIONS) => {
@@ -90,7 +87,6 @@ fn route_auth_response(
         | (RouteMethod::Get, ROUTE_SYSTEM_INFO)
         | (RouteMethod::Get, ROUTE_CHANNEL_CONNECTIVITY)
         | (RouteMethod::Get, ROUTE_MEMORY_STATUS)
-        | (RouteMethod::Get, ROUTE_CAPABILITY_PACKAGES)
         | (RouteMethod::Get, ROUTE_SKILLS) => require_activated(store),
         (RouteMethod::Post, ROUTE_OPERATOR_WINDOW) => {
             require_activated(store).or_else(|| require_pairing_csrf(store, uri, headers))

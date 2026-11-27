@@ -1075,99 +1075,9 @@ ESP 嵌入式说明：`/api/tools` 在激活后保持可用。它仍要求设备
 ]
 ```
 
-**GET /api/capability_packages**
-
-用途：读取能力包状态。
-
-鉴权：`已激活`
-
-成功响应：`200 application/json`
-
-返回体顶层字段：
-
-- `installed`
-- `enabled`
-- `active_now`
-- `workflow_count`
-- `skill_fragment_count`
-- `policy_overlay_count`
-- `asset_count`
-- `packages`
-
-`packages` 中每一项包含：
-
-- `package_id`
-- `version`
-- `display_name`
-- `enabled`
-- `compatible_now`
-- `requirements_satisfied`
-- `workflow_count`
-- `skill_fragment_count`
-- `policy_count`
-- `asset_count`
-- `required_capabilities`
-- `missing_capabilities`
-- `channel_compatibility`
-- `rollback_available`
-
-**POST /api/capability_packages**
-
-用途：安装、启用、停用、卸载或回退能力包。
-
-鉴权：`配对码 + CSRF`
-
-请求体：`application/json`
-
-启用、停用、卸载、回退：
-
-```json
-{
-  "op": "enable",
-  "package_id": "package_id"
-}
-```
-
-安装：
-
-```json
-{
-  "op": "install",
-  "payload": {
-    "manifest": {
-      "package_id": "package_id",
-      "version": "1.0.0",
-      "display_name": "Package name"
-    },
-    "skills": [],
-    "workflows": [],
-    "policies": [],
-    "assets": [],
-    "enable_on_install": true
-  }
-}
-```
-
-`op` 当前公开值：
-
-- `install`
-- `enable`
-- `disable`
-- `uninstall`
-- `rollback`
-
-成功响应：`200 application/json`
-
-```json
-{
-  "ok": true,
-  "outcome": {}
-}
-```
-
 **GET /api/skills**
 
-用途：列出技能，或读取单个技能内容。
+用途：列出程序内置静态技能，或读取单个内置技能内容。运行时学习技能和能力原子不在此列表中。
 
 鉴权：`已激活`
 
@@ -1182,42 +1092,35 @@ ESP 嵌入式说明：`/api/tools` 在激活后保持可用。它仍要求设备
 {
   "skills": [
     {
-      "name": "example",
+      "name": "office-suite-doctrine",
       "enabled": true
     }
   ],
   "order": [
-    "example"
+    "office-suite-doctrine"
   ]
 }
 ```
 
 单技能模式成功响应：`200 text/plain`
 
-返回体就是技能文件内容。
+返回体是程序内嵌的只读技能正文。列表中的 `order` 只包含当前启用的内置技能。
+
+技能功能说明见 [技能](skills.md)。
 
 **POST /api/skills**
 
-用途：写技能内容、启用或停用技能、调整技能顺序。
+用途：启用、停用内置静态技能，或调整顺序。正文随程序发布，不能在设备上新建、编辑、删除或从 URL 导入。
 
 鉴权：`配对码 + CSRF`
 
-请求体支持三种形式：
-
-写内容：
-
-```json
-{
-  "name": "example",
-  "content": "# Skill"
-}
-```
+请求体支持以下两种形式；不接受 `content` 或其他额外字段。
 
 启用或停用：
 
 ```json
 {
-  "name": "example",
+  "name": "office-suite-doctrine",
   "enabled": false
 }
 ```
@@ -1227,52 +1130,8 @@ ESP 嵌入式说明：`/api/tools` 在激活后保持可用。它仍要求设备
 ```json
 {
   "order": [
-    "example",
-    "another"
+    "office-suite-doctrine"
   ]
-}
-```
-
-成功响应：`200 application/json`
-
-```json
-{
-  "ok": true
-}
-```
-
-**DELETE /api/skills**
-
-用途：删除一个技能。
-
-鉴权：`配对码 + CSRF`
-
-查询参数：`name`
-
-成功响应：`200 application/json`
-
-```json
-{
-  "ok": true
-}
-```
-
-常见失败：
-
-- `404`：技能不存在。
-
-**POST /api/skills/import**
-
-用途：从 URL 导入技能。
-
-鉴权：`配对码 + CSRF`
-
-请求体：`application/json`
-
-```json
-{
-  "url": "https://example.com/skill.md",
-  "name": "imported-skill"
 }
 ```
 

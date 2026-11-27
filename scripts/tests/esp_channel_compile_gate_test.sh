@@ -277,8 +277,6 @@ assert_line_guarded "$MAIN_RS" 'if enabled_channel == "wecom" {' 'feature = "wec
   "main.rs must compile-gate WeCom AI Bot WSS ingress"
 assert_contains "$ROOT_DIR/src/orchestrator/state.rs" 'pub fn channel_to_index\(channel: &str\) -> Option<usize>' \
   "orchestrator state must derive channel health indexes from the compiled channel catalog"
-assert_contains "$ROOT_DIR/src/capability_package.rs" 'if channel != "\*" && !crate::channel_catalog::channel_is_compiled\(channel\) \{' \
-  "capability package validation must reject channel compatibility entries for uncompiled channels"
 assert_absent "$ROOT_DIR/src/platform/http_server/handlers/mod.rs" 'pub mod wecom_webhook;' \
   "HTTP handlers must not re-register the removed WeCom callback handler"
 assert_absent "$ROOT_DIR/src/platform/http_server/handlers/mod.rs" 'pub mod dingtalk_webhook;' \

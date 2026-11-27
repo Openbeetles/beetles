@@ -107,7 +107,6 @@ impl PromptParticipationPlan {
 pub struct PromptAssemblyPlan {
     pub memory_system_kind: MemorySystemKind,
     pub participation_plan: PromptParticipationPlan,
-    pub include_capability_package_text: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -885,7 +884,6 @@ pub(crate) fn decide_prompt_assembly(
                         && mode_allows_private_depth,
                 },
             },
-            include_capability_package_text: true,
         },
         MemorySystemKind::EspCompact => PromptAssemblyPlan {
             memory_system_kind,
@@ -905,7 +903,6 @@ pub(crate) fn decide_prompt_assembly(
                     load_l3_private_depth: false,
                 },
             },
-            include_capability_package_text: !matches!(ingress, crate::bus::IngressKind::User),
         },
     }
 }
@@ -1116,11 +1113,10 @@ mod tests {
         assert!(!plan.participation_plan.load_l2_governed_recall);
         assert!(!plan.participation_plan.load_l2_background_governance);
         assert!(!plan.participation_plan.load_l3_private_depth);
-        assert!(!plan.include_capability_package_text);
     }
 
     #[test]
-    fn linux_full_prompt_assembly_keeps_background_and_capability_package_on_first_user_turn() {
+    fn linux_full_prompt_assembly_keeps_background_on_first_user_turn() {
         let plan = decide_prompt_assembly(
             MemorySystemKind::LinuxFull,
             crate::bus::IngressKind::User,
@@ -1163,7 +1159,6 @@ mod tests {
         assert_eq!(plan.memory_system_kind, MemorySystemKind::LinuxFull);
         assert!(plan.participation_plan.load_l2_governed_recall);
         assert!(plan.participation_plan.load_l2_background_governance);
-        assert!(plan.include_capability_package_text);
     }
 
     #[test]

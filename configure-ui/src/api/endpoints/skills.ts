@@ -76,41 +76,13 @@ export async function getSkillContent(
 export async function postSkill(
   baseUrl: string,
   pairingCode: string,
-  body: { name: string; enabled?: boolean; content?: string },
+  body: { name: string; enabled: boolean },
 ): Promise<ApiResult<void>> {
   if (!baseUrl?.trim()) return { ok: false, error: API_ERROR.NO_BASE_URL }
   if (!pairingCode?.trim()) return { ok: false, error: API_ERROR.PAIRING_REQUIRED }
   return requestProtected<void>(baseUrl, '/api/skills', {
     method: 'POST',
     body,
-    pairingCode: pairingCode.trim(),
-  })
-}
-
-export async function deleteSkill(
-  baseUrl: string,
-  pairingCode: string,
-  name: string,
-): Promise<ApiResult<void>> {
-  if (!baseUrl?.trim()) return { ok: false, error: API_ERROR.NO_BASE_URL }
-  if (!pairingCode?.trim()) return { ok: false, error: API_ERROR.PAIRING_REQUIRED }
-  return requestProtected<void>(baseUrl, `/api/skills?name=${encodeURIComponent(name)}`, {
-    method: 'DELETE',
-    pairingCode: pairingCode.trim(),
-  })
-}
-
-export async function importSkill(
-  baseUrl: string,
-  pairingCode: string,
-  url: string,
-  name: string,
-): Promise<ApiResult<void>> {
-  if (!baseUrl?.trim()) return { ok: false, error: API_ERROR.NO_BASE_URL }
-  if (!pairingCode?.trim()) return { ok: false, error: API_ERROR.PAIRING_REQUIRED }
-  return requestProtected<void>(baseUrl, '/api/skills/import', {
-    method: 'POST',
-    body: { url, name },
     pairingCode: pairingCode.trim(),
   })
 }

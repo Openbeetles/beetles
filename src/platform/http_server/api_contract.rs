@@ -47,17 +47,7 @@ pub const PAIRING_CODE_INVALID: &str = "pairing.code_must_be_6_digits";
 pub const PAIRING_SAVE_FAILED: &str = "pairing.failed_to_save_code";
 
 pub const SKILL_NOT_FOUND: &str = "skill.not_found";
-pub const SKILL_NAME_REQUIRED: &str = "skill.name_required";
-pub const SKILL_NAME_REQUIRED_FOR_WRITE: &str = "skill.name_required_for_write";
-pub const SKILL_NAME_OR_ENABLED_REQUIRED: &str = "skill.name_or_enabled_required";
-pub const SKILL_ORDER_NAME_CONTENT_REQUIRED: &str = "skill.order_name_content_required";
-pub const SKILL_URL_REQUIRED: &str = "skill.url_required";
-pub const SKILL_URL_BODY_NOT_UTF8: &str = "skill.url_body_not_utf8";
-pub const SKILL_IMPORT_FETCH_FAILED: &str = "skill.import_fetch_failed";
-pub const SKILL_WRITE_FAILED: &str = "skill.write_failed";
-
-pub const PACKAGE_INVALID_REQUEST: &str = "package.invalid_request";
-pub const PACKAGE_INSTALL_PAYLOAD_REQUIRED: &str = "package.install_payload_required";
+pub const SKILL_ORDER_OR_ENABLED_REQUIRED: &str = "skill.order_or_enabled_required";
 
 pub fn error_key(error: &Error) -> &'static str {
     match error {
@@ -97,7 +87,6 @@ fn config_error_key(message: &str, stage: &str) -> &'static str {
             }
         }
         "office_capability" => OFFICE_CAPABILITY_INVALID,
-        "capability_package" => PACKAGE_INVALID_REQUEST,
         "hardware" => HARDWARE_CONFIG_INVALID,
         "display" => DISPLAY_CONFIG_INVALID,
         "config" => config_body_error_key(message),
@@ -179,16 +168,5 @@ mod tests {
             stage: "http_body_utf8",
         };
         assert_eq!(error_key(&error), COMMON_INVALID_UTF8);
-    }
-
-    #[test]
-    fn capability_package_stage_uses_package_domain_key() {
-        assert_eq!(
-            error_key(&Error::config(
-                "capability_package",
-                "package is not installed"
-            )),
-            PACKAGE_INVALID_REQUEST
-        );
     }
 }

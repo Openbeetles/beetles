@@ -2074,7 +2074,6 @@ mod tests {
         AgentLoopConfig {
             runtime: crate::RuntimeServices::from_platform(platform),
             get_skill_descriptions: Arc::new(String::new),
-            get_capability_package_text: Arc::new(|_, _| None),
             tg_group_activation: Arc::from(""),
             channel_capability_registry: Arc::new(crate::build_channel_capability_registry(
                 &crate::AppConfig::load_from_env(),

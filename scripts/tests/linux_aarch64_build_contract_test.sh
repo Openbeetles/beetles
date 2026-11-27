@@ -84,4 +84,13 @@ assert_csv_contains "$linux_full_features" "dingtalk" \
 assert_csv_contains "$linux_full_features" "websocket" \
   "linux-full expansion must keep websocket so Linux defaults no longer trim hosted channels"
 
+# 内置技能是 include_str! 构建输入，远端构建必须同步；不再上传可写静态副本。
+# Embedded skill sources must reach remote builds; mutable deployment copies are gone.
+if ! sed -n '/^linux_remote_sync_entries() {/,/^}/p' "$BUILD_SH" | rg '^    skills \\' >/dev/null; then
+  echo "FAIL: remote Cargo source manifest must include embedded skills" >&2
+  exit 1
+fi
+assert_absent 'OFFICIAL_SKILLS_|REMOTE_TMP_SKILLS_DIR|linux_deploy_upload_official_skills' \
+  "Linux deployment must not overwrite learned skill storage with static files"
+
 echo "linux_aarch64_build_contract_test: ok"

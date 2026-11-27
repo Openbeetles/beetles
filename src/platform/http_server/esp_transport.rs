@@ -1544,7 +1544,7 @@ mod tests {
         );
         assert_eq!(
             execution_class_for("/api/skills/import", Method::Post),
-            Some(RouteExecutionClass::SlowDiagnosticRoute)
+            None
         );
     }
 

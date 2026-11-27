@@ -13,7 +13,6 @@ pub(super) struct PrepareRuntimeStage {
     pub prompt_memory_system_budget: usize,
     pub participation_plan: crate::memory::PromptParticipationPlan,
     pub recent_messages_limit: usize,
-    pub capability_package_text: Option<String>,
     pub relationship_id: String,
     pub active_governance_mode: Option<PreReplyGovernanceMode>,
     pub emotion_signal_suffix: Option<&'static str>,
@@ -224,27 +223,6 @@ pub(super) fn compute_prepare_runtime(
         runtime_mode.current_mode,
     );
     log_prepare_stage(prepare_trace_enabled, msg, "post_memory_budget_ready");
-    log_prepare_stage(prepare_trace_enabled, msg, "capability_package_start");
-    let capability_package_text = assembly_plan
-        .include_capability_package_text
-        .then(|| {
-            (config.get_capability_package_text)(
-                &msg.channel,
-                prompt_memory_system_budget.min(1800),
-            )
-        })
-        .flatten();
-    if prepare_trace_enabled {
-        log::debug!(
-            "[agent_prepare] stage=capability_package_ready channel={} chat_id={} has_text={}",
-            msg.channel,
-            msg.chat_id,
-            capability_package_text
-                .as_ref()
-                .is_some_and(|text| !text.trim().is_empty())
-        );
-    }
-
     session.runtime = Some(PrepareRuntimeStage {
         prepare_trace_enabled,
         budget,
@@ -256,7 +234,6 @@ pub(super) fn compute_prepare_runtime(
         prompt_memory_system_budget,
         participation_plan,
         recent_messages_limit,
-        capability_package_text,
         relationship_id: crate::memory::relationship_scope_id(&msg.channel, &msg.chat_id),
         active_governance_mode: PreReplyGovernanceMode::for_turn(
             config.runtime.memory_system_kind,
@@ -921,7 +898,6 @@ pub(super) fn finalize_prepare_context(
         active_task_context_text: active_task_context_text.as_deref(),
         governed_memory_evidence_text: governed_memory_evidence_text.as_deref(),
         background_governance_text: background_governance_text.as_deref(),
-        capability_package_text: runtime_stage.capability_package_text.as_deref(),
         summary_text: prompt_memory.message_summary_text.as_deref(),
         recent_messages: (!prompt_memory.recent_messages.is_empty())
             .then_some(prompt_memory.recent_messages.as_slice()),

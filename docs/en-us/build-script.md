@@ -183,7 +183,7 @@ What matters most:
 - `--package-linux` derives the bundle version from `Cargo.toml package.version`, so the public release path no longer needs a second manual packaging command
 - `BUILD_METHOD=auto` is now non-interactive: on macOS it prefers Docker, then a saved remote Linux host, and only then falls back to local cross-build
 - `--deploy-linux` does not compile; it deploys an existing artifact
-- `--deploy-linux` also syncs shipped official runtime skills into the remote Beetle OS state root `skills/` directory
+- Built-in static skills are embedded in the executable or firmware; deploying their content to a remote `skills/` directory is unnecessary.
 - `./build.sh` is the main Linux build and deploy entry; Docker helper scripts are internal helpers behind `BUILD_METHOD=docker`
 - `TARGET=linux BUILD_METHOD=docker` builds the GNU target inside an amd64 Linux container, avoiding a fake musl cross sysroot for normal Linux system-library dependencies
 - for ARM Linux targets, `BUILD_METHOD=docker` automatically boots the matching host-architecture GNU build container

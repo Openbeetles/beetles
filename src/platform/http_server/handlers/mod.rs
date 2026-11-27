@@ -1,9 +1,7 @@
 //! 按接口域拆分的 handler 逻辑；mod.rs 只做路由注册与配对检查，具体响应体由各子模块生成。
 
 use crate::config::{AppConfig, ConfigFileStore};
-use crate::platform::fetch_url::fetch_url_with_client;
 use crate::platform::{ConfigStore, Platform, SkillMetaStore, SkillStorage};
-use crate::CapabilityPackageRuntimeCapabilities;
 use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, RwLock};
 
@@ -33,7 +31,6 @@ pub struct HandlerContext {
     pub skill_prompt_cache: Arc<crate::skills::SkillPromptCache>,
     pub tool_registry: Arc<crate::tools::ToolRegistry>,
     pub channel_capability_registry: Arc<crate::ChannelCapabilityRegistry>,
-    pub capability_package_runtime_capabilities: Arc<CapabilityPackageRuntimeCapabilities>,
     pub inbound_depth: Arc<AtomicUsize>,
     pub outbound_depth: Arc<AtomicUsize>,
     pub system_inbound_tx: Option<crate::bus::SystemInboundTx>,
@@ -77,21 +74,6 @@ impl HandlerContext {
                 .unwrap_or_else(|error| error.into_inner()),
         );
     }
-
-    pub fn fetch_url(
-        &self,
-        url: &str,
-        max_len: usize,
-    ) -> crate::error::Result<crate::platform::ResponseBody> {
-        let cfg = self.config();
-        let mut client = crate::network::create_http_client_with_config(
-            self.platform.as_ref(),
-            &cfg,
-            crate::network::HttpClientClass::Background,
-        )?;
-        drop(cfg);
-        fetch_url_with_client(client.as_mut(), url, max_len)
-    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -99,7 +81,6 @@ pub fn build_runtime_handler_context(
     platform: Arc<dyn Platform>,
     tool_registry: Arc<crate::tools::ToolRegistry>,
     channel_capability_registry: Arc<crate::ChannelCapabilityRegistry>,
-    capability_package_runtime_capabilities: Arc<CapabilityPackageRuntimeCapabilities>,
     inbound_depth: Arc<AtomicUsize>,
     outbound_depth: Arc<AtomicUsize>,
     memory_store: Arc<dyn crate::memory::MemoryStore + Send + Sync>,
@@ -128,7 +109,6 @@ pub fn build_runtime_handler_context(
         skill_prompt_cache,
         tool_registry,
         channel_capability_registry,
-        capability_package_runtime_capabilities,
         inbound_depth,
         outbound_depth,
         system_inbound_tx,
@@ -182,9 +162,6 @@ pub(crate) fn build_test_handler_context(
     let (tool_registry, _) = crate::build_default_registry(&config, &runtime_services);
     let channel_capability_registry =
         Arc::new(crate::build_channel_capability_registry(&config, false));
-    let capability_package_runtime_capabilities = Arc::new(
-        crate::build_capability_package_runtime_capabilities(channel_capability_registry.as_ref()),
-    );
 
     HandlerContext {
         config_store,
@@ -199,7 +176,6 @@ pub(crate) fn build_test_handler_context(
         skill_prompt_cache,
         tool_registry: Arc::new(tool_registry),
         channel_capability_registry: Arc::clone(&channel_capability_registry),
-        capability_package_runtime_capabilities,
         inbound_depth: Arc::new(AtomicUsize::new(0)),
         outbound_depth: Arc::new(AtomicUsize::new(0)),
         system_inbound_tx: None,
@@ -227,7 +203,6 @@ pub(crate) fn default_test_handler_context_guard() -> std::sync::MutexGuard<'sta
         .unwrap_or_else(|error| error.into_inner())
 }
 
-pub mod capability_packages;
 pub mod channel_connectivity;
 pub mod config;
 pub mod config_reset;

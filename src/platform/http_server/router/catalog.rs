@@ -406,12 +406,8 @@ pub(crate) enum RouteHandler {
     SessionsDelete,
     MemoryStatusGet,
     MemoryMaintenancePost,
-    CapabilityPackagesGet,
-    CapabilityPackagesPost,
     SkillsGet,
     SkillsPost,
-    SkillsDelete,
-    SkillsImportPost,
     RestartPost,
     ConfigResetPost,
     WebhookPost,
@@ -871,9 +867,7 @@ pub(crate) const ROUTE_TOOLS: &str = "/api/tools";
 pub(crate) const ROUTE_SESSIONS: &str = "/api/sessions";
 pub(crate) const ROUTE_MEMORY_STATUS: &str = "/api/memory/status";
 pub(crate) const ROUTE_MEMORY_MAINTENANCE: &str = "/api/memory/maintenance";
-pub(crate) const ROUTE_CAPABILITY_PACKAGES: &str = "/api/capability_packages";
 pub(crate) const ROUTE_SKILLS: &str = "/api/skills";
-pub(crate) const ROUTE_SKILLS_IMPORT: &str = "/api/skills/import";
 pub(crate) const ROUTE_RESTART: &str = "/api/restart";
 pub(crate) const ROUTE_CONFIG_RESET: &str = "/api/config_reset";
 pub(crate) const ROUTE_WEBHOOK: &str = "/api/webhook";
@@ -1244,25 +1238,6 @@ pub(crate) const MEMORY_AND_SKILL_ROUTE_SPECS: &[HttpRouteSpec] = &[
         RouteMethod::Options,
         RouteBodyMode::None,
     ),
-    HttpRouteSpec::slow_diagnostic_operator(
-        ROUTE_CAPABILITY_PACKAGES,
-        RouteMethod::Get,
-        RouteBodyMode::None,
-        OperatorRouteAccess::Windowed,
-    )
-    .with_handler(RouteHandler::CapabilityPackagesGet),
-    HttpRouteSpec::slow_diagnostic_operator(
-        ROUTE_CAPABILITY_PACKAGES,
-        RouteMethod::Post,
-        RouteBodyMode::Utf8(crate::capability_package::MAX_CAPABILITY_PACKAGE_HTTP_BODY_LEN),
-        OperatorRouteAccess::Windowed,
-    )
-    .with_handler(RouteHandler::CapabilityPackagesPost),
-    HttpRouteSpec::immediate(
-        ROUTE_CAPABILITY_PACKAGES,
-        RouteMethod::Options,
-        RouteBodyMode::None,
-    ),
     #[cfg(any(target_arch = "xtensa", target_arch = "riscv32", test))]
     HttpRouteSpec::snapshot_operator(
         ROUTE_SKILLS,
@@ -1286,26 +1261,7 @@ pub(crate) const MEMORY_AND_SKILL_ROUTE_SPECS: &[HttpRouteSpec] = &[
         OperatorRouteAccess::Windowed,
     )
     .with_handler(RouteHandler::SkillsPost),
-    HttpRouteSpec::slow_diagnostic_operator(
-        ROUTE_SKILLS,
-        RouteMethod::Delete,
-        RouteBodyMode::None,
-        OperatorRouteAccess::Windowed,
-    )
-    .with_handler(RouteHandler::SkillsDelete),
     HttpRouteSpec::immediate(ROUTE_SKILLS, RouteMethod::Options, RouteBodyMode::None),
-    HttpRouteSpec::slow_diagnostic_operator(
-        ROUTE_SKILLS_IMPORT,
-        RouteMethod::Post,
-        RouteBodyMode::Utf8(crate::platform::http_server::common::POST_BODY_MAX_LEN),
-        OperatorRouteAccess::Windowed,
-    )
-    .with_handler(RouteHandler::SkillsImportPost),
-    HttpRouteSpec::immediate(
-        ROUTE_SKILLS_IMPORT,
-        RouteMethod::Options,
-        RouteBodyMode::None,
-    ),
 ];
 
 pub(crate) const ACTION_ROUTE_SPECS: &[HttpRouteSpec] = &[
@@ -1361,7 +1317,7 @@ pub(crate) fn route_spec_for_method(method: RouteMethod, path: &str) -> Option<H
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{compiled_enabled_channel_ids, selectable_channel_entries, CHANNEL_QQ_CHANNEL};
+    use crate::{compiled_enabled_channel_ids, selectable_channel_entries};
 
     #[test]
     fn compiled_enabled_channel_ids_follow_selectable_catalog_order() {
@@ -1376,7 +1332,7 @@ mod tests {
         #[cfg(not(feature = "dingtalk"))]
         assert!(!ids.contains(&crate::channel_capability::CHANNEL_DINGTALK));
         #[cfg(feature = "qq_channel")]
-        assert!(ids.contains(&CHANNEL_QQ_CHANNEL));
+        assert!(ids.contains(&crate::CHANNEL_QQ_CHANNEL));
         #[cfg(not(feature = "qq_channel"))]
         assert!(!ids.contains(&crate::channel_capability::CHANNEL_QQ_CHANNEL));
     }
@@ -1506,11 +1462,10 @@ mod tests {
             post.execution_class,
             RouteExecutionClass::SlowDiagnosticRoute
         );
-        let delete = route_spec_for("DELETE", ROUTE_SKILLS).expect("skills delete");
-        assert_eq!(
-            delete.execution_class,
-            RouteExecutionClass::SlowDiagnosticRoute
-        );
+        assert!(route_spec_for("DELETE", ROUTE_SKILLS).is_none());
+        assert!(route_spec_for("POST", "/api/skills/import").is_none());
+        assert!(route_spec_for("GET", "/api/capability_packages").is_none());
+        assert!(route_spec_for("POST", "/api/capability_packages").is_none());
     }
 
     #[test]
@@ -1530,8 +1485,6 @@ mod tests {
             ("DELETE", ROUTE_SESSIONS),
             ("GET", ROUTE_MEMORY_STATUS),
             ("POST", ROUTE_MEMORY_MAINTENANCE),
-            ("GET", ROUTE_CAPABILITY_PACKAGES),
-            ("POST", ROUTE_CAPABILITY_PACKAGES),
         ] {
             let spec = route_spec_for(method, path).expect("storage route spec");
             assert_ne!(
@@ -2265,7 +2218,6 @@ mod tests {
             ("GET", ROUTE_CHANNEL_CONNECTIVITY),
             ("GET", ROUTE_MEMORY_STATUS),
             ("POST", ROUTE_MEMORY_MAINTENANCE),
-            ("POST", ROUTE_SKILLS_IMPORT),
         ] {
             let spec = route_spec_for(method, path).expect("deep route");
             assert!(
