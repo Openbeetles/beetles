@@ -880,23 +880,27 @@ export function SystemStatusPanel({
               <DigitalCounter key={item.id} label={t(item.labelKey)} value={item.value} danger />
             ))}
           </Box>
-          <Typography
-            variant="caption"
-            component="div"
-            sx={{ ...TEXT_OVERLINE_SX, mt: 2, mb: 1 }}
-          >
-            {t("device.systemStatusSubsectionRecovery")}
-          </Typography>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, 1fr)", lg: "repeat(6, 1fr)" }, gap: DASHBOARD_BLOCK_GAP }}>
-            {groupedFaults.recovery.map((item) => (
-              <DigitalCounter
-                key={item.id}
-                label={t(item.labelKey)}
-                value={item.value}
-                color="var(--semantic-warning)"
-              />
-            ))}
-          </Box>
+          {groupedFaults.recovery.length > 0 ? (
+            <>
+              <Typography
+                variant="caption"
+                component="div"
+                sx={{ ...TEXT_OVERLINE_SX, mt: 2, mb: 1 }}
+              >
+                {t("device.systemStatusSubsectionRecovery")}
+              </Typography>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", sm: "repeat(3, 1fr)", lg: "repeat(6, 1fr)" }, gap: DASHBOARD_BLOCK_GAP }}>
+                {groupedFaults.recovery.map((item) => (
+                  <DigitalCounter
+                    key={item.id}
+                    label={t(item.labelKey)}
+                    value={item.value}
+                    color="var(--semantic-warning)"
+                  />
+                ))}
+              </Box>
+            </>
+          ) : null}
           {met?.wifi_last_failure_stage && met.wifi_last_failure_stage !== "none" && (
             <Box sx={buildStatusNoticeSx("var(--semantic-warning)")}>
               <Typography variant="caption" sx={{ ...TEXT_OVERLINE_SX, color: "var(--semantic-warning)", letterSpacing: "var(--letter-spacing-small)" }}>
@@ -923,7 +927,7 @@ export function SystemStatusPanel({
       </Box>
 
       {executionTimingFields.length > 0 ? (
-        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 2", lg: "span 3" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
+        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 4", lg: "span 4" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
           <DashboardCard title={t("device.systemStatusGroupExecutionTiming")} icon={<Os3dIcon src={OS_ICON_DASHBOARD.executionTiming} variant="tile" />}>
             <DetailFieldGrid fields={executionTimingFields} t={t} />
           </DashboardCard>
@@ -931,7 +935,7 @@ export function SystemStatusPanel({
       ) : null}
 
       {turnProtocolFields.length > 0 ? (
-        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 2", lg: "span 3" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
+        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 4", lg: "span 4" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
           <DashboardCard title={t("device.systemStatusGroupTurnProtocol")} icon={<Os3dIcon src={OS_ICON_DASHBOARD.turnProtocol} variant="tile" />}>
             <DetailFieldGrid fields={turnProtocolFields} t={t} />
           </DashboardCard>
@@ -939,7 +943,7 @@ export function SystemStatusPanel({
       ) : null}
 
       {httpStorageStreamFields.length > 0 ? (
-        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 2", lg: "span 3" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
+        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 4", lg: "span 4" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
           <DashboardCard title={t("device.systemStatusGroupHttpStorageStream")} icon={<Os3dIcon src={OS_ICON_DASHBOARD.httpStorageStream} variant="tile" />}>
             <DetailFieldGrid fields={httpStorageStreamFields} t={t} />
           </DashboardCard>
@@ -947,7 +951,7 @@ export function SystemStatusPanel({
       ) : null}
 
       {voiceAudioTelemetryFields.length > 0 ? (
-        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 2", lg: "span 3" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
+        <Box sx={{ gridColumn: { xs: "span 4", sm: "span 4", lg: "span 4" }, gridRow: { xs: "span 2", lg: "span 2" } }}>
           <DashboardCard title={t("device.systemStatusGroupVoiceAudio")} icon={<Os3dIcon src={OS_ICON_DASHBOARD.voiceAudio} variant="tile" />}>
             <DetailFieldGrid fields={voiceAudioTelemetryFields} t={t} />
           </DashboardCard>

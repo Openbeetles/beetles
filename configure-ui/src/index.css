@@ -133,7 +133,14 @@ code, pre, .selectable-text {
 }
 
 .shell-page-enter {
-  animation: shell-page-enter 220ms cubic-bezier(0.2, 0.82, 0.2, 1) both;
+  animation: shell-page-enter var(--transition-duration-emphasized, 220ms)
+    var(--ease-emphasized, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+html[data-reduced-atmosphere="true"] .shell-page-enter {
+  animation: none;
+  opacity: 1;
+  transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

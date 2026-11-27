@@ -224,6 +224,7 @@ export function BusConfigPanel() {
         sx={{ flex: 1, minHeight: 0 }}
         icon={<Os3dIcon src={OS_ICON_DEVICE_CONFIG.buses} />}
         label={t("busConfig.sectionMain")}
+        description={busFieldHelp}
         accessory={
           <Button
             size="small"
@@ -278,7 +279,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.sdaPin")}
-                helperText={busFieldHelp}
                 value={i2cBus?.sda_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -292,7 +292,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.sclPin")}
-                helperText={busFieldHelp}
                 value={i2cBus?.scl_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -344,7 +343,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.mclkPin")}
-                helperText={busFieldHelp}
                 value={i2sBus?.mclk_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -358,7 +356,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.wsPin")}
-                helperText={busFieldHelp}
                 value={i2sBus?.ws_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -372,7 +369,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.bclkPin")}
-                helperText={busFieldHelp}
                 value={i2sBus?.bclk_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -386,7 +382,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.dinPin")}
-                helperText={busFieldHelp}
                 value={i2sBus?.din_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);
@@ -400,7 +395,6 @@ export function BusConfigPanel() {
                 type="number"
                 required={codecTopology}
                 label={t("busConfig.doutPin")}
-                helperText={busFieldHelp}
                 value={i2sBus?.dout_pin ?? ""}
                 onChange={(event) => {
                   const n = asNumber(event.target.value);

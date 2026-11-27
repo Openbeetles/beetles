@@ -9,9 +9,6 @@ import {
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import FormControl from "@mui/material/FormControl";
 import FormHelperText from "@mui/material/FormHelperText";
 import InputLabel from "@mui/material/InputLabel";
@@ -21,7 +18,11 @@ import Stack from "@mui/material/Stack";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
+import { OS_ICON_DEVICE_ACTION } from "../config/osIcons";
 import { useToast } from "../hooks/useToast";
+import { Os3dIcon } from "./Os3dIcon";
+import { OsWindowDialog } from "./OsWindowDialog";
+import { OsAppWindow } from "../desktop/OsAppWindow";
 import {
   DIALOG_FORM_SCROLL_WELL_SX,
   DIALOG_FORM_SUBMIT_BAR_SX,
@@ -671,117 +672,10 @@ async function flashFirmwareToDevice({
 export interface FirmwareFlashDialogProps {
   open: boolean;
   onClose: () => void;
+  windowMode?: boolean;
 }
 
-function WindowControls({
-  closeLabel,
-  disabled,
-  onClose,
-}: {
-  closeLabel: string;
-  disabled: boolean;
-  onClose: () => void;
-}) {
-  const dots = [
-    {
-      key: "close",
-      label: closeLabel,
-      color: "var(--semantic-danger)",
-      ink: "color-mix(in srgb, var(--semantic-danger) 62%, #491316)",
-      icon: (
-        <>
-          <path d="M4 4L10 10" />
-          <path d="M10 4L4 10" />
-        </>
-      ),
-    },
-    {
-      key: "minimize",
-      label: "",
-      color: "var(--semantic-warning)",
-      ink: "color-mix(in srgb, var(--semantic-warning) 62%, #563600)",
-      icon: <path d="M4 7H10" />,
-    },
-    {
-      key: "zoom",
-      label: "",
-      color: "var(--semantic-success)",
-      ink: "color-mix(in srgb, var(--semantic-success) 62%, #0b3e22)",
-      icon: (
-        <>
-          <path d="M7 3.8V10.2" />
-          <path d="M3.8 7H10.2" />
-        </>
-      ),
-    },
-  ];
-
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 0.75,
-        "&:hover .window-control-symbol": {
-          opacity: 1,
-        },
-      }}
-    >
-      {dots.map((dot, index) => (
-        <Box
-          key={dot.key}
-          component={index === 0 ? "button" : "span"}
-          type={index === 0 ? "button" : undefined}
-          aria-label={index === 0 ? dot.label : undefined}
-          aria-hidden={index === 0 ? undefined : true}
-          disabled={index === 0 ? disabled : undefined}
-          onClick={index === 0 ? onClose : undefined}
-          sx={{
-            width: 16,
-            height: 16,
-            p: 0,
-            border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)",
-            borderRadius: "50%",
-            backgroundColor: dot.color,
-            backgroundImage:
-              "linear-gradient(180deg, color-mix(in srgb, #fff 54%, transparent) 0%, transparent 62%)",
-            boxShadow:
-              "inset 0 1px 0 color-mix(in srgb, #fff 54%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 12%, transparent)",
-            cursor: index === 0 && !disabled ? "pointer" : "default",
-            appearance: "none",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            color: dot.ink,
-            lineHeight: 1,
-          }}
-        >
-          <Box
-            component="svg"
-            viewBox="0 0 14 14"
-            className="window-control-symbol"
-            sx={{
-              width: 14,
-              height: 14,
-              opacity: 0,
-              transition: "opacity var(--transition-duration) ease",
-              "& path": {
-                fill: "none",
-                stroke: "currentColor",
-                strokeWidth: 1.9,
-                strokeLinecap: "round",
-              },
-            }}
-          >
-            {dot.icon}
-          </Box>
-        </Box>
-      ))}
-    </Box>
-  );
-}
-
-export function FirmwareFlashDialog({ open, onClose }: FirmwareFlashDialogProps) {
+export function FirmwareFlashDialog({ open, onClose, windowMode = false }: FirmwareFlashDialogProps) {
   const { t } = useTranslation();
   const { showToast } = useToast();
   const [serialDevices, setSerialDevices] = useState<FlashDeviceEntry[]>([]);
@@ -800,8 +694,7 @@ export function FirmwareFlashDialog({ open, onClose }: FirmwareFlashDialogProps)
     if (!running) onClose();
   };
 
-  const handleDialogClose = (
-    _event: object,
+  const handleModalClose = (
     reason: Exclude<FirmwareFlashCloseReason, "explicit">,
   ) => {
     if (!shouldCloseFirmwareFlashDialog(reason)) return;
@@ -913,102 +806,27 @@ export function FirmwareFlashDialog({ open, onClose }: FirmwareFlashDialogProps)
     }
   };
 
-  return (
-    <Dialog
-      open={open}
-      onClose={handleDialogClose}
-      disableEscapeKeyDown
-      maxWidth={false}
-      aria-labelledby={FLASH_DIALOG_TITLE_ID}
-      slotProps={{
-        backdrop: {
-          sx: {
-            backgroundColor: "var(--backdrop-overlay)",
-            backdropFilter: "blur(var(--glass-blur))",
-            WebkitBackdropFilter: "blur(var(--glass-blur))",
-          },
-        },
-        paper: {
-          sx: {
-            width: "min(560px, calc(100vw - 24px))",
-            borderRadius: "var(--radius-card)",
-            border: "1px solid var(--form-outline-rest)",
-            backgroundColor: "var(--card)",
-            boxShadow: "var(--os3d-content-plate-stack)",
-            overflow: "hidden",
-          },
-        },
-      }}
-    >
-      <DialogTitle
-        component="div"
-        sx={{
-          minHeight: 62,
-          px: 2.25,
-          py: 1.25,
-          borderBottom: "1px solid color-mix(in srgb, var(--border) 12%, transparent)",
-          display: "flex",
-          alignItems: "center",
-          gap: 1.35,
-          backgroundColor: "var(--card)",
-        }}
-      >
-        <WindowControls
-          closeLabel={t("device.flashModalClose")}
-          disabled={running}
-          onClose={closeModal}
-        />
-        <Typography
-          id={FLASH_DIALOG_TITLE_ID}
-          component="h2"
-          sx={{
-            color: "var(--text-primary)",
-            fontFamily: "var(--font-brand)",
-            fontSize: "var(--font-size-body-sm)",
-            fontWeight: 700,
-            lineHeight: "var(--line-height-tight)",
-          }}
-        >
-          {t("device.flashModalTitle")}
-        </Typography>
-      </DialogTitle>
-
-      <DialogContent
-        sx={{
-          p: 0,
-          backgroundColor: "var(--form-group-well)",
-        }}
-      >
-        {!supportsUsb ? (
-          <Box sx={{ p: 3 }}>
-            <Box
-              sx={{
-                p: 2,
-                borderRadius: "var(--radius-control)",
-                border:
-                  "1px solid color-mix(in srgb, var(--semantic-danger) 24%, transparent)",
-                backgroundColor:
-                  "color-mix(in srgb, var(--semantic-danger) 7%, var(--card))",
-                boxShadow: "var(--os3d-control-soft-lift-stack)",
-              }}
-            >
-              <Typography
-                sx={{
-                  color: "var(--text-primary)",
-                  fontSize: "var(--font-size-body-sm)",
-                  fontWeight: 800,
-                }}
-              >
-                {t("device.flashSerialUnsupported")}
-              </Typography>
-            </Box>
-            <Box sx={{ mt: 3, display: "flex", justifyContent: "flex-end" }}>
-              <Button variant="contained" onClick={closeModal}>
-                {t("common.cancel")}
-              </Button>
-            </Box>
+  const flashBody = !supportsUsb ? (
+        <Box sx={{ p: 3 }}>
+          <Box
+            sx={{
+              p: 2,
+              borderRadius: "var(--radius-control)",
+              border: "1px solid color-mix(in srgb, var(--semantic-danger) 28%, transparent)",
+              backgroundColor: "color-mix(in srgb, var(--semantic-danger) 8%, var(--surface))",
+            }}
+          >
+            <Typography sx={{ color: "var(--text-primary)", fontSize: "var(--font-size-body-sm)", fontWeight: 700 }}>
+              {t("device.flashSerialUnsupported")}
+            </Typography>
           </Box>
-        ) : (
+          <Box sx={{ mt: 2.5, display: "flex", justifyContent: "flex-end" }}>
+            <Button variant="outlined" onClick={closeModal}>
+              {t("common.cancel")}
+            </Button>
+          </Box>
+        </Box>
+      ) : (
           <Stack
             spacing={0}
             sx={{
@@ -1068,17 +886,18 @@ export function FirmwareFlashDialog({ open, onClose }: FirmwareFlashDialogProps)
                   </FormControl>
                   <Button
                     variant="outlined"
-                    size="large"
+                    size="medium"
                     onClick={handleScanSerial}
                     disabled={running || serialScanning}
                     startIcon={
                       serialScanning ? (
-                        <CircularProgress size={18} color="inherit" />
+                        <CircularProgress size={16} color="inherit" />
                       ) : undefined
                     }
                     sx={{
-                      height: 56,
-                      minWidth: { xs: "100%", sm: 128 },
+                      height: 40,
+                      alignSelf: serialError ? "center" : "end",
+                      minWidth: { xs: "100%", sm: 124 },
                     }}
                   >
                     {serialScanning
@@ -1149,8 +968,40 @@ export function FirmwareFlashDialog({ open, onClose }: FirmwareFlashDialogProps)
               </Button>
             </Box>
           </Stack>
-        )}
-      </DialogContent>
-    </Dialog>
+        );
+
+  if (windowMode) {
+    return (
+      <OsAppWindow
+        windowId="flasher"
+        closeDisabled={running}
+        allowMaximize={false}
+        icon={<Os3dIcon src={OS_ICON_DEVICE_ACTION.firmwareFlash} sx={{ width: 20, height: 20 }} />}
+        title={t("device.flashModalTitle")}
+        defaultWidth="min(520px, calc(100% - 32px))"
+        defaultHeight="auto"
+      >
+        {flashBody}
+      </OsAppWindow>
+    );
+  }
+
+  return (
+    <OsWindowDialog
+      open={open}
+      onClose={closeModal}
+      onModalClose={handleModalClose}
+      disableEscapeKeyDown
+      closeDisabled={running}
+      maxWidth={false}
+      fullWidth={false}
+      titleId={FLASH_DIALOG_TITLE_ID}
+      icon={<Os3dIcon src={OS_ICON_DEVICE_ACTION.firmwareFlash} sx={{ width: 20, height: 20 }} />}
+      title={t("device.flashModalTitle")}
+      closeLabel={t("device.flashModalClose")}
+      paperSx={{ width: "min(540px, calc(100vw - 24px))" }}
+    >
+      {flashBody}
+    </OsWindowDialog>
   );
 }

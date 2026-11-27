@@ -178,6 +178,7 @@ export function AIConfigPage() {
   const { setDirtyFor, clearDirtyFor } = useUnsaved();
   const [removeSourceIndex, setRemoveSourceIndex] = useState<number | null>(null);
   const [draggedSourceIndex, setDraggedSourceIndex] = useState<number | null>(null);
+  const [newlyAddedIds, setNewlyAddedIds] = useState<Set<string>>(() => new Set());
   const saveFeedback = useSaveFeedback(t);
   const { isRevealed, getRevealHandlers } = useRevealedPasswordFields();
 
@@ -209,15 +210,17 @@ export function AIConfigPage() {
 
   const addSource = () => {
     markDirty();
+    const newId = normalizeInternalSourceId(
+      "",
+      new Set(sources.map((source) => source.id.trim())),
+    );
+    setNewlyAddedIds((prev) => new Set(prev).add(newId));
     setDraft((prev) => ({
       ...prev,
       sources: [
         ...prev.sources,
         {
-          id: normalizeInternalSourceId(
-            "",
-            new Set(prev.sources.map((source) => source.id.trim())),
-          ),
+          id: newId,
           provider: DEFAULT_LLM_PROVIDER,
           api_key: "",
           model: defaultModelForProvider(DEFAULT_LLM_PROVIDER),
@@ -496,7 +499,7 @@ export function AIConfigPage() {
             <Stack spacing={1.5}>
               {sources.map((row, i) => (
                 <Box
-                  key={`${row.id}-${i}`}
+                  key={row.id}
                   onDragOver={handleSourceDragOver}
                   onDrop={(event) => handleSourceDrop(event, i)}
                   sx={{
@@ -507,7 +510,7 @@ export function AIConfigPage() {
                   <FormSectionSubCollapsible
                     title={llmSourceTitle(row, t)}
                     idBase={`llm-source-${row.id}`}
-                    defaultOpen={i === 0}
+                    defaultOpen={i === 0 || newlyAddedIds.has(row.id)}
                     action={
                       <Stack
                         component="span"
@@ -708,6 +711,8 @@ export function AIConfigPage() {
                                 size="small"
                                 sx={{
                                   justifySelf: "end",
+                                  alignSelf: "end",
+                                  mb: 0.4,
                                   color: TEXT_COLOR.tertiary,
                                   width: "var(--icon-container-md)",
                                   height: "var(--icon-container-md)",

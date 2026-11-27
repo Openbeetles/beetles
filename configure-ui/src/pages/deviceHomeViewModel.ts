@@ -521,6 +521,7 @@ function networkStageValueKey(stage: string | undefined): string | null {
     case "sta_waiting_dhcp":
       return "device.networkStageStaWaitingDhcp";
     case "sta_ip_ready":
+    case "ready":
       return "device.networkStageStaIpReady";
     case "sta_recovering":
       return "device.networkStageStaRecovering";
@@ -535,15 +536,21 @@ function riskValueKey(value: string | undefined): string | null {
   switch (value) {
     case "Healthy":
     case "healthy":
+    case "Low":
+    case "low":
       return "device.systemStatusRiskHealthy";
     case "Normal":
     case "normal":
       return "device.systemStatusPressureNormal";
     case "Cautious":
     case "cautious":
+    case "Medium":
+    case "medium":
       return "device.systemStatusPressureCautious";
     case "Critical":
     case "critical":
+    case "High":
+    case "high":
       return "device.systemStatusPressureCritical";
     default:
       return value ?? null;
@@ -920,6 +927,7 @@ export function audioProfileLabelKey(profile: string | undefined): string | null
     case "duplex_input_reference":
       return "device.audioProfileDuplexInputReference";
     case "duplex_platform_aec":
+    case "full_duplex_aec":
       return "device.audioProfileDuplexPlatformAec";
     default:
       return null;

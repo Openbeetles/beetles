@@ -23,25 +23,29 @@ export const LIST_CARD_PLATE_BACKGROUND_IMAGE = [
 ].join(", ");
 
 /**
- * 列表行「薄卡」：共享渐变 + `--os3d-content-plate-stack` + 顶内高光；hover 仅加深阴影（不改底色素块）。
+ * 列表行「薄卡」：与窗口内嵌模块一致的磨砂轻卡片，去除遗留实色 `--os3d-content-plate-stack`。
  */
 export const SETTINGS_LIST_ROW_PLATE_SX = {
   ...SETTINGS_SECTION_LIST_ROW_SX,
-  bgcolor: "var(--card)",
-  backgroundImage: LIST_CARD_PLATE_BACKGROUND_IMAGE,
+  bgcolor: "var(--window-group-surface)",
+  border: "1px solid var(--card-glass-border)",
+  backgroundImage:
+    "linear-gradient(180deg, color-mix(in srgb, #fff 20%, transparent) 0%, transparent 64%)",
   boxShadow: [
-    "var(--os3d-content-plate-stack)",
-    "inset 0 1px 0 color-mix(in srgb, #fff 48%, transparent)",
+    "0 6px 18px -10px rgba(15, 23, 42, 0.06)",
+    "inset 0 1px 0 color-mix(in srgb, #fff 84%, transparent)",
   ].join(", "),
   isolation: "isolate",
   overflow: "hidden",
-  transition: "box-shadow var(--transition-duration) var(--ease-out-smooth)",
+  transition:
+    "transform var(--transition-duration) var(--ease-out-smooth), background-color var(--transition-duration) var(--ease-out-smooth), box-shadow var(--transition-duration) var(--ease-out-smooth)",
   "@media (hover: hover)": {
     "&:hover": {
+      transform: "translateY(-1px)",
+      bgcolor: "color-mix(in srgb, var(--primary) 3%, var(--window-group-surface))",
       boxShadow: [
-        "var(--os3d-content-plate-stack)",
-        "0 12px 32px -24px color-mix(in srgb, var(--foreground) 9%, transparent)",
-        "inset 0 1px 0 color-mix(in srgb, #fff 52%, transparent)",
+        "0 12px 26px -12px rgba(15, 23, 42, 0.1)",
+        "inset 0 1px 0 color-mix(in srgb, #fff 92%, transparent)",
       ].join(", "),
     },
   },

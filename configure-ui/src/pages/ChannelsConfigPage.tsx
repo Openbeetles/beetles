@@ -174,6 +174,32 @@ export function ChannelsConfigPage() {
     suppress: showConnectState || showPairingState || showConnectionLoading,
   });
 
+  const renderChannelBadge = (active: boolean, configured: boolean) => {
+    if (!active && !configured) return null;
+    const tone = active ? "var(--semantic-success)" : "var(--primary)";
+    return (
+      <Box
+        component="span"
+        sx={{
+          display: "inline-flex",
+          alignItems: "center",
+          gap: 0.5,
+          px: 1,
+          py: 0.25,
+          borderRadius: "var(--radius-full)",
+          fontSize: "0.72rem",
+          fontWeight: 700,
+          color: tone,
+          bgcolor: `color-mix(in srgb, ${tone} 11%, transparent)`,
+          border: `1px solid color-mix(in srgb, ${tone} 26%, transparent)`,
+        }}
+      >
+        <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: tone }} />
+        {active ? t("config.channelActiveBadge") : t("config.channelConfiguredBadge")}
+      </Box>
+    );
+  };
+
   return (
     <Box sx={PAGE_STACK_OUTER_SX}>
       <InlineAlert message={loadErrorState.inlineError} onRetry={loadChannelsConfig} />
@@ -278,6 +304,7 @@ export function ChannelsConfigPage() {
         <FormSectionSubCollapsible
           title="Telegram"
           defaultOpen={!form.enabled_channel || form.enabled_channel === "telegram"}
+          action={renderChannelBadge(form.enabled_channel === "telegram", Boolean(form.tg_token.trim()))}
         >
           <FormGrid>
             <TextField
@@ -302,21 +329,12 @@ export function ChannelsConfigPage() {
               helperText={t("config.tgAllowedChatIdsHelp")}
               slotProps={{ htmlInput: { maxLength: MAX_LEN * 4 } }}
             />
-          </FormGrid>
-          <SettingsRow
-            label={t("config.tgGroupActivation")}
-            divider={false}
-          >
             <TextField
               select
-              hiddenLabel
               fullWidth
+              label={t("config.tgGroupActivation")}
               value={form.tg_group_activation}
               onChange={(e) => update("tg_group_activation", e.target.value)}
-              aria-label={t("config.tgGroupActivation")}
-              slotProps={{
-                inputLabel: { shrink: true },
-              }}
             >
               {TG_ACTIVATION_OPTIONS.map((opt) => (
                 <MenuItem key={opt} value={opt}>
@@ -324,7 +342,7 @@ export function ChannelsConfigPage() {
                 </MenuItem>
               ))}
             </TextField>
-          </SettingsRow>
+          </FormGrid>
         </FormSectionSubCollapsible>
         ) : null}
 
@@ -332,6 +350,7 @@ export function ChannelsConfigPage() {
         <FormSectionSubCollapsible
           title={t("config.feishu")}
           defaultOpen={form.enabled_channel === "feishu"}
+          action={renderChannelBadge(form.enabled_channel === "feishu", Boolean(form.feishu_app_id.trim() || form.feishu_app_secret.trim()))}
         >
           <FormGrid>
             <TextField
@@ -369,6 +388,7 @@ export function ChannelsConfigPage() {
         <FormSectionSubCollapsible
           title={t("config.dingtalk")}
           defaultOpen={form.enabled_channel === "dingtalk"}
+          action={renderChannelBadge(form.enabled_channel === "dingtalk", Boolean(form.dingtalk_client_id.trim() || form.dingtalk_client_secret.trim()))}
         >
           <FormGrid>
             <TextField
@@ -404,6 +424,7 @@ export function ChannelsConfigPage() {
         <FormSectionSubCollapsible
           title={t("config.wecom")}
           defaultOpen={form.enabled_channel === "wecom"}
+          action={renderChannelBadge(form.enabled_channel === "wecom", Boolean(form.wecom_bot_id.trim() || form.wecom_bot_secret.trim()))}
         >
           <FormGrid>
             <TextField
@@ -453,6 +474,7 @@ export function ChannelsConfigPage() {
         <FormSectionSubCollapsible
           title={t("config.qqChannel")}
           defaultOpen={form.enabled_channel === "qq_channel"}
+          action={renderChannelBadge(form.enabled_channel === "qq_channel", Boolean(form.qq_channel_app_id.trim() || form.qq_channel_secret.trim()))}
         >
           <FormGrid>
             <TextField
@@ -479,7 +501,11 @@ export function ChannelsConfigPage() {
         </FormSectionSubCollapsible>
         ) : null}
 
-        <FormSectionSubCollapsible title="Webhook" defaultOpen={form.webhook_enabled}>
+        <FormSectionSubCollapsible
+          title="Webhook"
+          defaultOpen={form.webhook_enabled}
+          action={renderChannelBadge(form.webhook_enabled, Boolean(form.webhook_token.trim()))}
+        >
           <FormSwitchRow
             title={t("config.webhookEnabled")}
             divider={false}

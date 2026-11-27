@@ -9,10 +9,10 @@ import i18n from "../i18n";
 /** 全局底：由 `MuiCssBaseline` 的 `body { backgroundColor: var(--background) }` 提供纯色。 */
 
 export function ThemeAndBaseline({ children }: PropsWithChildren) {
-  const { language, themeMode, themeBrand } = useAppPreferences();
+  const { language, themeMode, themeBrand, reducedAtmosphere } = useAppPreferences();
   const theme = useMemo(
-    () => createAppTheme(themeMode, themeBrand),
-    [themeMode, themeBrand],
+    () => createAppTheme(themeMode, themeBrand, { reducedAtmosphere }),
+    [themeMode, themeBrand, reducedAtmosphere],
   );
 
   useEffect(() => {
@@ -22,7 +22,11 @@ export function ThemeAndBaseline({ children }: PropsWithChildren) {
   useEffect(() => {
     document.documentElement.setAttribute("data-theme-mode", themeMode);
     document.documentElement.setAttribute("data-theme-brand", themeBrand);
-  }, [themeMode, themeBrand]);
+    document.documentElement.setAttribute(
+      "data-reduced-atmosphere",
+      reducedAtmosphere ? "true" : "false",
+    );
+  }, [themeMode, themeBrand, reducedAtmosphere]);
 
   return (
     <ThemeProvider theme={theme}>

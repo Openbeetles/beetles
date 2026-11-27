@@ -32,16 +32,19 @@ function translateKey(
 
 export function localizeProviderFieldLabel(
   t: ProviderFieldTranslator,
-  field: Pick<ProviderFieldLike, "key" | "label_key">,
+  field: Pick<ProviderFieldLike, "key" | "label_key"> & { label?: string },
 ): string {
-  return translateKey(t, field.label_key, field.key);
+  const explicitLabel = field.label?.trim();
+  const fallback = explicitLabel ? explicitLabel : field.key;
+  return translateKey(t, field.label_key, fallback);
 }
 
 export function localizeProviderFieldDescription(
   t: ProviderFieldTranslator,
-  field: Pick<ProviderFieldLike, "description_key">,
+  field: Pick<ProviderFieldLike, "description_key"> & { description?: string },
 ): string {
-  return translateKey(t, field.description_key, "");
+  const explicitDesc = field.description?.trim() ?? "";
+  return translateKey(t, field.description_key, explicitDesc);
 }
 
 export function localizeProviderFieldOption(

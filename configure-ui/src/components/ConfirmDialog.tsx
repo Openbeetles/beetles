@@ -103,7 +103,8 @@ export function ConfirmDialog({
         backdrop: {
           sx: {
             backgroundColor: "var(--backdrop-overlay)",
-            backdropFilter: "blur(2px)",
+            backdropFilter: "blur(6px)",
+            WebkitBackdropFilter: "blur(6px)",
           },
         },
         paper: {
@@ -111,10 +112,12 @@ export function ConfirmDialog({
             width: "100%",
             maxWidth: wide ? undefined : "var(--dialog-narrow-max-width)",
             borderRadius: "var(--radius-card)",
-            border: "1px solid var(--form-outline-rest)",
-            boxShadow:
-              "0 8px 32px color-mix(in srgb, var(--foreground) 10%, transparent)",
-            backgroundColor: "var(--card)",
+            border: "1px solid var(--card-glass-border)",
+            boxShadow: "var(--card-glass-shadow)",
+            backgroundColor: "var(--dialog-glass)",
+            backdropFilter: "blur(var(--glass-blur)) saturate(160%)",
+            WebkitBackdropFilter: "blur(var(--glass-blur)) saturate(160%)",
+            backgroundImage: "none",
             overflow: "hidden",
           },
         },
@@ -206,9 +209,8 @@ export function ConfirmDialog({
           gap: 1.5,
           justifyContent: "flex-end",
           flexWrap: "wrap",
-          borderTop: "1px solid var(--border-subtle)",
-          backgroundColor:
-            "color-mix(in srgb, var(--foreground) 2.5%, transparent)",
+          borderTop: "1px solid var(--form-outline-rest)",
+          backgroundColor: "transparent",
         }}
       >
         <Button

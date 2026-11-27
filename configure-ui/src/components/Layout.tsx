@@ -1,289 +1,225 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
+import { useContext, useEffect, useState } from "react";
 import Box from "@mui/material/Box";
+import CircularProgress from "@mui/material/CircularProgress";
 import Typography from "@mui/material/Typography";
-import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ChatDialog } from "./ChatDialog";
-import { ConfirmDialog } from "./ConfirmDialog";
-import { DeviceAccessCard } from "./DeviceAccessCard";
-import { FloatingChatButton } from "./FloatingChatButton";
-import { ShellPageTransition } from "./ShellPageTransition";
+import { FirmwareFlashDialog } from "./FirmwareFlashDialog";
 import { Taskbar } from "./Taskbar";
 import { TopBar } from "./TopBar";
-import { shouldShowProtectedRouteBlocker } from "./layoutAccessGate";
-import { NavBlockerContext } from "../contexts/NavBlockerContext";
-import { MAIN_CONTENT_INNER_SX } from "../theme/panelStyles";
 import { UnsavedContext } from "../contexts/UnsavedContext";
+import { DesktopContextMenu } from "../desktop/DesktopContextMenu";
+import { DesktopSpotlightBar } from "../desktop/DesktopSpotlightBar";
+import { DesktopWidgets } from "../desktop/DesktopWidgets";
+import { DesktopWindowProvider } from "../desktop/DesktopWindowManager";
+import { useDesktopWindows } from "../desktop/desktopWindowContext";
+import { DeviceMonitorWindow } from "../desktop/DeviceMonitorWindow";
+import { ExtensionsWindow } from "../desktop/ExtensionsWindow";
+import { SystemSettingsWindow } from "../desktop/SystemSettingsWindow";
+import type { DockSize } from "../contexts/appPreferencesContext";
+import { useAppPreferences } from "../hooks/useAppPreferences";
+import { useDevice } from "../hooks/useDevice";
 import { useDeviceApi } from "../hooks/useDeviceApi";
 import { useToast } from "../hooks/useToast";
 import {
-  useDeviceConnected,
-  useRestartPhase,
   consumeReconnectedAfterRestart,
   consumeRestartTimeout,
+  useDeviceConnected,
+  useRestartPhase,
 } from "../store/deviceStatusStore";
 
-interface LayoutProps {
-  onOpenSettings?: () => void;
-}
+const FLOATING_CLEARANCE_BY_SIZE: Record<DockSize, number> = {
+  compact: 68,
+  standard: 78,
+  large: 86,
+};
 
-function MainSurface({
-  children,
-  immersive = false,
-}: {
-  children: ReactNode;
-  immersive?: boolean;
-}) {
-  return (
-    <Box
-      component="main"
-      data-main-surface
-      sx={{
-        position: "relative",
-        /** `1 1 0`：中间列占满顶栏与任务栏之间槽位，避免 basis 随内容撑开导致滚动高度不对 */
-        flex: "1 1 0",
-        minHeight: 0,
-        /** 由子路由在「主表单区」内滚动，避免顶栏/任务栏与标题栏跟内容一起滚 */
-        overflow: "hidden",
-        display: "flex",
-        flexDirection: "column",
-        /** 水平不设 padding：内层与 `MAIN_CONTENT_INNER_SX` / 顶栏 pl 对齐 */
-        px: 0,
-        width: "100%",
-      }}
-    >
-      <Box
-        sx={{
-          position: "relative",
-          zIndex: 1,
-          ...MAIN_CONTENT_INNER_SX,
-          py: immersive ? 0 : { xs: 1.5, sm: 2 },
-          alignItems: "stretch",
-          alignSelf: "stretch",
-          flex: "1 1 0",
-          flexBasis: 0,
-          minHeight: 0,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        {children}
-      </Box>
-    </Box>
-  );
-}
-
-export function Layout({ onOpenSettings }: LayoutProps) {
+function DesktopWorkspaceInner() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const { dirty, clearAllDirty } = useContext(UnsavedContext);
+  const { dirty } = useContext(UnsavedContext);
+  const { baseUrl, pairingCode } = useDevice();
   const { appMode } = useDeviceApi();
+  const { osPreset, dockPosition, dockMode, dockSize, dockAutoHide, reducedAtmosphere } = useAppPreferences();
   const { showToast } = useToast();
   const deviceConnected = useDeviceConnected();
   const restartPhase = useRestartPhase();
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
-  const [chatOpen, setChatOpen] = useState(false);
+  const {
+    windows,
+    openWindow,
+    closeWindow,
+    minimizeWindow,
+    pendingChatPrompt,
+    clearPendingChatPrompt,
+  } = useDesktopWindows();
+  const [restartConfirmOpen, setRestartConfirmOpen] = useState(false);
+  const [contextMenuPos, setContextMenuPos] = useState<{ top: number; left: number } | null>(null);
+
   const showRestartBanner = restartPhase !== "idle";
-  const showProtectedRouteBlocker = shouldShowProtectedRouteBlocker({
-    pathname: location.pathname,
-    appMode,
-    deviceConnected,
-    restartPhase,
-  });
-
-  const attemptNavigate = useCallback(
-    (path: string) => {
-      if (location.pathname === path) return;
-      if (!dirty) {
-        navigate(path);
-        return;
-      }
-      setPendingPath(path);
-    },
-    [dirty, location.pathname, navigate],
-  );
-
-  const navBlockerValue = useMemo(
-    () => ({ attemptNavigate }),
-    [attemptNavigate],
-  );
+  const hasSavedCredentials = Boolean(baseUrl?.trim() && pairingCode?.trim());
+  const sessionRestoring =
+    hasSavedCredentials &&
+    (appMode === "probing" || (deviceConnected && appMode === "unlock"));
 
   useEffect(() => {
     if (!dirty) return;
-    const onBeforeUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", onBeforeUnload);
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [dirty]);
 
   useEffect(() => {
-    if (consumeReconnectedAfterRestart()) {
-      showToast(t("device.restartComplete"), { variant: "success" });
-    }
-    if (consumeRestartTimeout()) {
-      showToast(t("device.restartTimeout"), { variant: "error" });
-    }
+    const onOpenFlasher = () => openWindow("flasher");
+    window.addEventListener("beetle-os:open-flasher", onOpenFlasher);
+    return () => window.removeEventListener("beetle-os:open-flasher", onOpenFlasher);
+  }, [openWindow]);
+
+  useEffect(() => {
+    if (consumeReconnectedAfterRestart()) showToast(t("device.restartComplete"), { variant: "success" });
+    if (consumeRestartTimeout()) showToast(t("device.restartTimeout"), { variant: "error" });
   }, [restartPhase, showToast, t]);
 
-  const showUnsavedDialog = dirty && pendingPath != null;
-  const useImmersiveMainSurface =
-    location.pathname === "/device" || showProtectedRouteBlocker;
+  const isDockedHorizontal = dockMode === "docked" && !dockAutoHide && (dockPosition === "left" || dockPosition === "right");
+  const reserveFloating = dockMode === "floating" && !dockAutoHide;
+  const clearance = FLOATING_CLEARANCE_BY_SIZE[dockSize];
 
-  const handleUnsavedConfirm = useCallback(() => {
-    clearAllDirty();
-    if (pendingPath) navigate(pendingPath);
-    setPendingPath(null);
-  }, [clearAllDirty, navigate, pendingPath]);
+  const taskbarNode = (
+    <Taskbar
+      restartConfirmOpen={restartConfirmOpen}
+      onRestartConfirmOpenChange={setRestartConfirmOpen}
+    />
+  );
 
-  const protectedRouteBlocker = showProtectedRouteBlocker ? (
-    <DeviceAccessCard />
-  ) : null;
-  const showFloatingChatButton = appMode === "ready";
-
-  /** 全屏磨砂底：拦截底层交互，避免可视蒙层下仍可点击 */
-  const statusOverlayBackdropSx = {
-    position: "fixed" as const,
-    inset: 0,
-    zIndex: 1100,
-    pointerEvents: "auto" as const,
-    backgroundColor: "color-mix(in srgb, var(--foreground) 10%, transparent)",
-    backdropFilter: "blur(var(--overlay-backdrop-blur))",
-    WebkitBackdropFilter: "blur(var(--overlay-backdrop-blur))",
-  };
-
-  const statusOverlayCardSx = {
-    position: "fixed" as const,
-    top: "50%",
-    left: "50%",
-    transform: "translate(-50%, -50%)",
-    zIndex: 1101,
-    pointerEvents: "auto" as const,
-    width:
-      "min(var(--status-overlay-card-max), calc(100vw - var(--status-overlay-card-inset)))",
-    maxWidth: "100%",
-    boxSizing: "border-box" as const,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 2,
-    px: 2,
-    py: 1.5,
-    borderRadius: "var(--radius-card)",
-    border: "1px solid var(--card-glass-border)",
-    backgroundColor: "var(--card-glass)",
-    backgroundImage:
-      "linear-gradient(135deg, color-mix(in srgb, #fff 14%, transparent) 0%, transparent 55%)",
-    boxShadow: "var(--card-glass-shadow)",
-    backdropFilter: "blur(40px) saturate(1.6)",
-    WebkitBackdropFilter: "blur(40px) saturate(1.6)",
-  };
+  const wallpaperGradients =
+    osPreset === "windows"
+      ? [
+          "radial-gradient(circle at 50% 42%, rgba(56, 189, 248, 0.22) 0%, transparent 45%)",
+          "radial-gradient(circle at 22% 76%, rgba(37, 99, 235, 0.16) 0%, transparent 44%)",
+          "radial-gradient(circle at 82% 22%, rgba(99, 102, 241, 0.14) 0%, transparent 38%)",
+        ]
+      : osPreset === "ubuntu"
+        ? [
+            "radial-gradient(circle at 18% 16%, rgba(233, 84, 32, 0.18) 0%, transparent 44%)",
+            "radial-gradient(circle at 82% 24%, rgba(119, 33, 111, 0.20) 0%, transparent 46%)",
+            "radial-gradient(circle at 50% 88%, rgba(234, 88, 12, 0.12) 0%, transparent 40%)",
+          ]
+        : osPreset === "macos"
+          ? [
+              "radial-gradient(circle at 20% 14%, rgba(59, 130, 246, 0.18) 0%, transparent 44%)",
+              "radial-gradient(circle at 84% 20%, rgba(14, 165, 233, 0.15) 0%, transparent 38%)",
+              "radial-gradient(circle at 50% 86%, rgba(99, 102, 241, 0.12) 0%, transparent 40%)",
+            ]
+          : [
+              "radial-gradient(circle at 16% 12%, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 42%)",
+              "radial-gradient(circle at 84% 18%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 36%)",
+              "radial-gradient(circle at 50% 88%, color-mix(in srgb, var(--primary) 10%, transparent) 0%, transparent 38%)",
+            ];
 
   return (
-    <NavBlockerContext.Provider value={navBlockerValue}>
-      <Box
-        sx={{
-          position: "relative",
-          isolation: "isolate",
-          display: "flex",
-          height: "100vh",
-          overflow: "hidden",
-          /** 透明以便 body 纯色底透出；顶栏/任务栏用 shellChromeSurface 变体 */
-          backgroundColor: "transparent",
-          "&::before": {
-            content: '""',
-            position: "absolute",
-            inset: 0,
-            zIndex: 0,
-            pointerEvents: "none",
-            backgroundImage: [
-              "radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--primary) 18%, transparent) 0%, transparent 34%)",
-              "radial-gradient(circle at 88% 8%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 28%)",
-              "radial-gradient(circle at 54% 92%, color-mix(in srgb, var(--primary) 8%, transparent) 0%, transparent 22%)",
-              "linear-gradient(180deg, color-mix(in srgb, var(--surface) 38%, transparent) 0%, transparent 28%, transparent 70%, color-mix(in srgb, var(--foreground) 2%, transparent) 100%)",
-            ].join(", "),
-          },
-        }}
-      >
-        <ConfirmDialog
-          open={showUnsavedDialog}
-          onClose={() => setPendingPath(null)}
-          title={t("common.unsavedLeaveTitle")}
-          description={t("common.unsavedLeaveDesc")}
-          dialogIcon="unsavedChanges"
-          confirmColor="error"
-          confirmLabel={t("common.discardChanges")}
-          onConfirm={handleUnsavedConfirm}
-        />
-        {showRestartBanner && (
-          <>
-            <Box aria-hidden sx={statusOverlayBackdropSx} />
-            <Box
-              role="status"
-              sx={{
-                ...statusOverlayCardSx,
-                justifyContent: "center",
-              }}
-            >
-              <Typography
-                variant="body2"
-                textAlign="center"
-                sx={{
-                  color: "var(--foreground-soft)",
-                  fontWeight: 600,
-                  fontSize: "var(--font-size-body-sm)",
-                }}
-              >
-                {restartPhase === "pending"
-                  ? t("device.restartPhasePending")
-                  : t("device.restartPhaseRestarting")}
-              </Typography>
-            </Box>
-          </>
-        )}
+    <Box
+      sx={{
+        position: "relative",
+        isolation: "isolate",
+        display: "flex",
+        flexDirection: "column",
+        height: "100vh",
+        overflow: "hidden",
+        backgroundColor: "transparent",
+        ...(reducedAtmosphere
+          ? {}
+          : {
+              "&::before": {
+                content: '""',
+                position: "absolute",
+                inset: 0,
+                zIndex: 0,
+                pointerEvents: "none",
+                backgroundImage: wallpaperGradients.join(", "),
+              },
+            }),
+      }}
+    >
+      {showRestartBanner ? (
+        <Box role="status" sx={{ position: "fixed", inset: 0, zIndex: 1200, display: "grid", placeItems: "center", bgcolor: "color-mix(in srgb, var(--foreground) 12%, transparent)", backdropFilter: "blur(var(--overlay-backdrop-blur))" }}>
+          <Box sx={{ px: 3, py: 2, borderRadius: "var(--radius-card)", border: "1px solid var(--card-glass-border)", bgcolor: "var(--dialog-glass)", boxShadow: "var(--card-glass-shadow)" }}>
+            <Typography sx={{ fontWeight: 600, fontSize: "var(--font-size-body-sm)" }}>
+              {restartPhase === "pending" ? t("device.restartPhasePending") : t("device.restartPhaseRestarting")}
+            </Typography>
+          </Box>
+        </Box>
+      ) : null}
+
+      {osPreset !== "windows" ? (
+        <Box sx={{ position: "relative", zIndex: 50 }}>
+          <TopBar onRequestRestart={() => setRestartConfirmOpen(true)} />
+        </Box>
+      ) : null}
+
+      <Box sx={{ flex: 1, minHeight: 0, minWidth: 0, display: "flex", flexDirection: isDockedHorizontal ? "row" : "column", overflow: "hidden", position: "relative", zIndex: 1 }}>
+        {isDockedHorizontal && dockPosition === "left" ? taskbarNode : null}
+
         <Box
+          component="main"
+          data-main-surface
+          onContextMenu={(e) => {
+            const target = e.target as HTMLElement;
+            if (target.closest("[data-os-window], button, input, textarea, select, a, [role='dialog']")) {
+              return;
+            }
+            e.preventDefault();
+            setContextMenuPos({ top: e.clientY + 2, left: e.clientX + 2 });
+          }}
           sx={{
-            display: "flex",
-            flexDirection: "column",
+            position: "relative",
             flex: 1,
-            minWidth: 0,
             minHeight: 0,
+            minWidth: 0,
+            overflow: "hidden",
+            pb: reserveFloating && dockPosition === "bottom" ? `${clearance}px` : 0,
+            pl: reserveFloating && dockPosition === "left" ? { xs: 0, md: `${clearance}px` } : 0,
+            pr: reserveFloating && dockPosition === "right" ? { xs: 0, md: `${clearance}px` } : 0,
           }}
         >
-          <Box
-            sx={{
-              position: "relative",
-              zIndex: 10,
-              boxShadow: "none",
-            }}
-          >
-            <TopBar />
-          </Box>
-          <MainSurface immersive={useImmersiveMainSurface}>
-            {protectedRouteBlocker ?? <ShellPageTransition />}
-          </MainSurface>
-          {showFloatingChatButton ? (
-            <>
-              <FloatingChatButton onClick={() => setChatOpen(true)} />
+          <DesktopWidgets />
+          <DesktopSpotlightBar />
+          <DesktopContextMenu position={contextMenuPos} onClose={() => setContextMenuPos(null)} />
+
+          {sessionRestoring ? (
+            <Box sx={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", zIndex: 5 }}>
+              <CircularProgress size={28} />
+            </Box>
+          ) : (
+            <Box sx={{ position: "relative", width: "100%", height: "100%" }}>
+              <SystemSettingsWindow />
+              <DeviceMonitorWindow />
+              <ExtensionsWindow />
               <ChatDialog
-                open={chatOpen}
-                onClose={() => setChatOpen(false)}
-                onMinimize={() => setChatOpen(false)}
+                windowMode
+                open={windows.chat.open && !windows.chat.minimized}
+                onClose={() => closeWindow("chat")}
+                onMinimize={() => minimizeWindow("chat")}
+                pendingPrompt={pendingChatPrompt}
+                onPendingPromptConsumed={clearPendingChatPrompt}
               />
-            </>
-          ) : null}
-          <Taskbar onOpenSettings={onOpenSettings} />
+              <FirmwareFlashDialog
+                windowMode
+                open={windows.flasher.open && !windows.flasher.minimized}
+                onClose={() => closeWindow("flasher")}
+              />
+            </Box>
+          )}
         </Box>
+
+        {isDockedHorizontal && dockPosition === "right" ? taskbarNode : null}
+        {!isDockedHorizontal ? taskbarNode : null}
       </Box>
-    </NavBlockerContext.Provider>
+    </Box>
+  );
+}
+
+export function Layout() {
+  return (
+    <DesktopWindowProvider>
+      <DesktopWorkspaceInner />
+    </DesktopWindowProvider>
   );
 }

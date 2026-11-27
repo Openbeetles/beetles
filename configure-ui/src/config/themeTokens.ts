@@ -19,12 +19,12 @@ export const LAYOUT_TOKENS = {
   easeOutSmooth: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
   /** 卡片内图片 hover 动画时长（ms） */
   durationImageHoverMs: 380,
-  /** 按钮默认最小高度 */
-  buttonMinHeight: 44,
-  buttonMinHeightLarge: 52,
-  buttonMinHeightSmall: 32,
+  /** 按钮默认最小高度（桌面 OS 紧凑轨） */
+  buttonMinHeight: 38,
+  buttonMinHeightLarge: 44,
+  buttonMinHeightSmall: 30,
   /** 标准表单控件高度：TextField / Select / segmented control 对齐 */
-  formControlHeight: 56,
+  formControlHeight: 40,
   /** 配置面板内轻量 Tabs 轨道内距（px） */
   configPanelTabsInsetPx: 3,
   /** 配置面板内轻量 Tab 最小高度（px） */

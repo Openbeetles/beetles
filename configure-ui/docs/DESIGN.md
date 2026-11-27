@@ -13,7 +13,8 @@
 
 - **颜色 / 语义**：`src/config/themeTokens.ts` 的 `ThemeTokens`（per mode × brand），通过 `createAppTheme` 注入到 `:root` 的 `--background`、`--foreground`、`--primary`、`--border`、`--muted`、`--card`、`--surface`、`--primary-soft`、`--primary-fg`、`--accent`、`--border-subtle`、`--overlay`、`--backdrop-overlay`、`--glass-blur`、`--shell-chrome-blur`（壳层磨砂 blur，固定 **20px**）、`--shadow-shell-start-flyout`（开始菜单：`none`）、`--transition-duration`、`--foreground-soft` 等。顶栏/任务栏 **`--shadow-shell-titlebar` / `--shadow-shell-taskbar` 为 `none`**，不靠外投阴影分层。
 - **毛玻璃专用 token**（由 `appTheme` 按 mode/brand 动态注入，不得硬编码替代）：
-  - `--card-glass`：卡片/面板半透明底色（浅色 40% 不透明白、深色 30%）
+  - `--card-glass`：卡片/面板磨砂亚克力底色（浅色约 82% 不透明白、深色约 80% 深色底，兼顾背景通透与文字可读性）
+  - `--dialog-glass`：OS 窗口弹窗与浮层高可读亚克力底色（浅色 94%、深色 92%，消除弹窗下层文字叠影）
   - `--card-glass-border`：玻璃高光描边（浅色 `rgba(255,255,255,0.72)`，深色细亮边）
   - `--card-glass-shadow`：轻量阴影栈（3 层：远距漫射 + 中距承托 + 顶缘内高光）
 - **文字色阶（文案/辅助信息必读）**：`:root` 同时提供 **`--text-primary`、`--text-secondary`、`--text-tertiary`**，与 `foreground` / `foreground-soft` / `muted` 对齐。页面与组件中的**正文层级、说明、helper、次要标签**应优先使用 **`var(--text-*)`** 或 `src/theme/panelStyles.ts` 中的 **`TEXT_*_SX` 预设**（如 `TEXT_BODY_TERTIARY_SX`、`TEXT_SECTION_TITLE_SX`），避免在业务代码里散落 `fontSize`/`color`。**不要用 `var(--muted)` 充当「第三级文案」的长期口径**（该变量仍服务于 palette / 旧引用；新代码以 `--text-tertiary` 为准）。
@@ -78,11 +79,25 @@
 - **表单视觉基线**：表单面板使用 **毛玻璃材质**（`CONFIG_PANEL_SX`），内部二级模块头与正文保持透明，让玻璃贯穿。禁止使用旧式实色奶油卡片、过大圆角、多嵌套光泽。
 - **卡片**：仪表盘卡使用 `DASHBOARD_CARD_SURFACE_SX`（`--card-glass` + `blur(40px)`），配置面板使用 `CONFIG_PANEL_SX`（`--card-glass` + `blur(32px)`）；**禁止**使用 `--os3d-content-plate-stack` 替代玻璃材质、禁止恢复实色 `var(--card)` 背景。
 
-## Shell 布局（桌面隐喻）
+## Shell 布局（真桌面多窗口 OS 架构）
 
-- **顶栏 `TopBar`**：**窗口标题栏**隐喻——`SHELL_TITLEBAR_CHROME_SX` 为 **半透明哑光底 + `blur(var(--shell-chrome-blur))` + 轻微品牌侧光**；允许极浅材质渐变，但不允许脏色叠加。与主内容以 `border-subtle` 底边分隔。左侧 **Beetle OS 窗口图标**（点击回首页）、中间为 **轻量品牌标签 + 当前页标题胶囊**、右侧为 **标题栏按钮区**；页标题本身保持高可读性，不用展示字体抢层级。**macOS Tauri overlay 窗口例外**：顶栏仅保留透明拖拽安全区，APP 内不再重复渲染白色标题面板或首页图标，界面里只留系统红绿灯。
-- **底部任务栏 `Taskbar`**：高度 `TASKBAR_HEIGHT`（60px），`SHELL_TASKBAR_CHROME_SX` 同为 **磨砂哑光台面**，允许浅品牌辉光与底部承托影；目标是“有体积，但不脏”。左侧 **开始** 打开菜单；**开始菜单为磁贴布局**：**品牌条**内左侧为 **Beetle OS** 徽标 + 应用名，**右侧**为 **重启**（仅已连接时显示：**仅 3D 图标**、无正文，`OS_ICON_SHELL.power`，`Tooltip` 与 `aria-label` 承载文案，确认对话框在 `Taskbar`）；其下 **宽幅连接磁贴**；再下 **响应式磁贴网格**，各路由为 **竖向 3D 磁贴**（图标上、标题下，材质高光与台座统一）；**`sm`+** 中部任务栏快捷方式；**`xs`** 仅开始 + 托盘。
-- **导航数据单源**：`src/config/navItems.tsx` 的 `NAV_ITEMS`，任务栏快捷方式与开始菜单共用，避免分叉。
+- **底层桌面画布与实用微件套件（`Layout` + `QuartzClockWidget` + `DesktopWidgets` + `DesktopSpotlightBar` + `DesktopContextMenu`）**：底层为动态氛围光晕壁纸；右侧常驻 **Braun 工业风精工石英钟表盘**（纯矢量 60 分刻表盘、红针跳秒、星期日期与真实 `wall_clock_trusted` 校时状态）及 **硬件生命体征环**（真实 Flash 占用环形图 + SRAM/PSRAM/压力等级，100% 取自 `/api/health` 与 `/api/resource`，严禁任何虚假度量）；空桌面中央悬浮 **Spotlight 快捷指令框**（或全局 `⌘K` / `Ctrl+K` 唤出，支持回车直发 AI 流式对话及关键词秒跳设置分区）；桌面空白处右键唤出原生毛玻璃快捷菜单。上述桌面微件与指令框均支持在「系统配置 → 程序坞与托盘」中独立开关。
+- **四大桌面系统风格一键切换（`OsPresetCards` + `osPreset`）**：「系统配置 → 外观」移除低价值光晕动效开关，改为上置拟物 3D 图标、下置系统名称的四宫格快速切换（`Beetle OS` / `Windows` / `Mac OS` / `Ubuntu`）。切换不仅联动主题色与 Dock 方位，还同步切换整套桌面窗口语汇：
+  - `Beetle OS` / `Mac OS`：顶部 34px 状态菜单栏 + 底部悬浮毛玻璃程序坞（悬停放大）+ 窗口左侧红黄绿灯控制钮。
+  - `Windows`：隐藏顶部菜单栏，底部全宽贴边 Windows 11 任务栏（居中四宫格开始菜单 + 应用胶囊指示条 + 右下角 WiFi/负载/双行日期时间系统托盘）+ 窗口右上角矩形 `— □ ×` 控制钮（关闭悬停红底）与 `10px` 云母圆角。
+  - `Ubuntu`：GNOME 顶栏（左侧活动胶囊 + 居中时钟 + 右侧状态区）+ 左侧全高贴边常驻 Dash 栏（橙色激活点 + 底部电源锚点）+ 窗口右上角 Yaru 橙红圆钮。
+  - **四套原生窗口动效物理（`useOsWindowMotion` + `osWindowAnimations.css`）**：实时追踪对应程序坞图标坐标（`--dock-dx` / `--dock-dy`），按当前系统预设自动切换双向打开/最小化回坞/还原/关闭曲线——`Mac OS` 采用双阶段透视漏斗形变 **神奇效果（Genie Effect）**；`Beetle OS` 采用神灯漏斗叠加微回弹磁吸曲线；`Windows` 采用 WinUI 3 `fast-out-slow-in` 抬升与底栏精准吸附；`Ubuntu` 采用 GNOME Mutter 左侧 Dash 横向缩放弹射。动画静止后自动卸载 `transform` 合成层以保持文字锐度与毛玻璃模糊；最小化窗口保活 DOM 不丢滚动与草稿状态。
+- **清新净白输入面（`--input-surface`）**：浅色模式下所有输入框与下拉框统一采用高透净白填充（`rgba(255, 255, 255, 0.96)`）配清透冰蓝细边（`--outlined-border-rest`），**严禁**使用深灰黑透明叠加（`rgba(15, 23, 42, ...)`）与泥灰内凹重阴影造成界面发脏；分段控制器底槽（`--input-idle-well`）同样采用清透冷白蓝（`rgba(236, 242, 251, 0.72)`）。
+- **横向分段与分类胶囊条（`MuiToggleButtonGroup`）**：多选一筛选条（如工具目录分类、外部账户能力筛选）统一采用单行不折行（`flexWrap: nowrap` + `overflowX: auto` + 隐藏滚动条 + 滚轮横向滚动辅助）的净白选中胶囊槽，**严禁** `flexWrap: wrap` 折成两行或套叠双层描边。
+- **原生胶囊开关（`MuiSwitch`）**：采用 `42×24px`（小号 `34×20px`）OS 胶囊内嵌圆滑块造型，禁用外扩圆形 hover 涟漪光晕，保持设置行紧凑干净。
+- **独立红绿灯多窗口管理器（`DesktopWindowManager` + `OsAppWindow`）**：支持同时打开、标题栏拖拽移动、点击置顶聚焦、`🔴` 关闭、`🟡` 最小化缩回程序坞、`🟢` 全屏铺满/还原。双栏窗口采用 **左侧高透磨砂侧栏（`--window-sidebar-glass`，顶置红绿灯 + 搜索框 + 分组列表）+ 右侧无黑边浅底主画布（`--window-canvas-glass` + 纯白无描边分组面 `--window-group-surface`）**，严禁添加深灰描边。
+- **四大核心窗口应用 + 辅助刷机工具**：
+  1. **系统设置（`SystemSettingsWindow`）**：复刻 macOS 系统设置双栏结构，统一收口连接配对、Wi‑Fi 网络、外观模式、桌面与程序坞、AI 模型、消息通道、外部账户、显示、音频、总线与 GPIO/传感器（移除旧版割裂的右侧网页抽屉）。
+  2. **设备监视器（`DeviceMonitorWindow`）**：左栏切换设备总览仪表盘与运行记录/自检诊断。
+  3. **技能与工具（`ExtensionsWindow`）**：左栏切换内置技能管理与工具目录。
+  4. **AI 会话终端（`ChatDialog windowMode`）**：独立双栏实时流式对话窗口。
+  - **辅助工具 — 在线烧录（`FirmwareFlashDialog windowMode`）**：不进入程序坞常驻主入口，也不作为仪表盘主按钮；仅收纳于左上角系统菜单辅助分组及「连接设备」底部弱化辅助链接中按需唤起。
+- **紧凑系统菜单栏 `TopBar`（34px）与零裁切程序坞 `Taskbar`**：顶栏随当前聚焦窗口动态切换活动应用标题，下拉菜单采用紧凑 `13px` 左对齐纯文本项（不混用 2D 线框图标）；程序坞内外容器均保持 `overflow: visible`，确保左/右/底任一停靠方向悬停放大均无边缘裁切。
 
 ## 组件与布局
 

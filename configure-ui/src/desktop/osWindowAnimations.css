@@ -1,0 +1,194 @@
+/* ==========================================================================
+   Beetle OS 4-Preset Window Choreography
+   1. beetle  — Tactile Genie-Spring (Dock funnel rise + subtle elastic bloom)
+   2. macos   — Authentic macOS Magic Genie lamp (2-stage funnel warp to Dock)
+   3. windows — Windows 11 Fluent WinUI 3 fast-out-slow-in elevation & snap
+   4. ubuntu  — Ubuntu GNOME Mutter lateral Dash zoom & workspace spring
+   ========================================================================== */
+
+/* ---------- 1. Beetle OS (Genie Funnel + Micro-Spring) ---------- */
+@keyframes os-win-beetle-open {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px)
+      translate3d(var(--dock-dx, 0px), var(--dock-dy, 300px), 0)
+      rotateX(24deg) skewX(var(--genie-skew, 0deg)) scale3d(0.09, 0.15, 1);
+    filter: blur(2.5px);
+  }
+  46% {
+    opacity: 0.96;
+    transform: perspective(1100px)
+      translate3d(calc(var(--dock-dx, 0px) * 0.2), calc(var(--dock-dy, 300px) * 0.24), 0)
+      rotateX(10deg) skewX(calc(var(--genie-skew, 0deg) * 0.35)) scale3d(0.64, 0.92, 1);
+    filter: blur(0px);
+  }
+  84% {
+    opacity: 1;
+    transform: perspective(1100px) translate3d(0, -2px, 0) rotateX(0deg) skewX(0deg) scale3d(1.014, 1.012, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) translate3d(0, 0, 0) rotateX(0deg) skewX(0deg) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes os-win-beetle-minimize {
+  0% {
+    opacity: 1;
+    transform: perspective(1100px) translate3d(0, 0, 0) rotateX(0deg) skewX(0deg) scale3d(1, 1, 1);
+  }
+  44% {
+    opacity: 0.9;
+    transform: perspective(1100px)
+      translate3d(calc(var(--dock-dx, 0px) * 0.3), calc(var(--dock-dy, 300px) * 0.34), 0)
+      rotateX(16deg) skewX(calc(var(--genie-skew, 0deg) * 0.55)) scale3d(0.48, 0.78, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1100px)
+      translate3d(var(--dock-dx, 0px), var(--dock-dy, 300px), 0)
+      rotateX(28deg) skewX(var(--genie-skew, 0deg)) scale3d(0.07, 0.09, 1);
+    filter: blur(2px);
+  }
+}
+
+/* ---------- 2. Mac OS (Classic Magic Genie Lamp) ---------- */
+@keyframes os-win-macos-open {
+  0% {
+    opacity: 0.1;
+    transform: perspective(1000px)
+      translate3d(var(--dock-dx, 0px), var(--dock-dy, 320px), 0)
+      rotateX(28deg) skewX(var(--genie-skew, 0deg)) scale3d(0.06, 0.12, 1);
+    filter: blur(3px);
+  }
+  42% {
+    opacity: 0.94;
+    transform: perspective(1000px)
+      translate3d(calc(var(--dock-dx, 0px) * 0.22), calc(var(--dock-dy, 320px) * 0.28), 0)
+      rotateX(14deg) skewX(calc(var(--genie-skew, 0deg) * 0.45)) scale3d(0.52, 0.88, 1);
+    filter: blur(0.4px);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) skewX(0deg) scale3d(1, 1, 1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes os-win-macos-minimize {
+  0% {
+    opacity: 1;
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateX(0deg) skewX(0deg) scale3d(1, 1, 1);
+  }
+  45% {
+    opacity: 0.92;
+    transform: perspective(1000px)
+      translate3d(calc(var(--dock-dx, 0px) * 0.32), calc(var(--dock-dy, 320px) * 0.36), 0)
+      rotateX(18deg) skewX(calc(var(--genie-skew, 0deg) * 0.6)) scale3d(0.44, 0.76, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: perspective(1000px)
+      translate3d(var(--dock-dx, 0px), var(--dock-dy, 320px), 0)
+      rotateX(30deg) skewX(var(--genie-skew, 0deg)) scale3d(0.05, 0.08, 1);
+    filter: blur(2.5px);
+  }
+}
+
+/* ---------- 3. Windows 11 (Fluent WinUI 3 Flyout & Taskbar Snap) ---------- */
+@keyframes os-win-windows-open {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale3d(0.94, 0.94, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes os-win-windows-restore {
+  0% {
+    opacity: 0;
+    transform: translate3d(calc(var(--dock-dx, 0px) * 0.7), var(--dock-dy, 260px), 0) scale3d(0.55, 0.55, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes os-win-windows-minimize {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--dock-dx, 0px) * 0.75), var(--dock-dy, 260px), 0) scale3d(0.44, 0.44, 1);
+  }
+}
+
+/* ---------- 4. Ubuntu (GNOME Mutter Lateral Dash Zoom) ---------- */
+@keyframes os-win-ubuntu-open {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--dock-dx, -460px), var(--dock-dy, 0px), 0) scale3d(0.2, 0.2, 1);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+}
+
+@keyframes os-win-ubuntu-minimize {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale3d(1, 1, 1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--dock-dx, -460px), var(--dock-dy, 0px), 0) scale3d(0.14, 0.14, 1);
+  }
+}
+
+/* ---------- Shared Close ---------- */
+@keyframes os-win-close-pop {
+  0% { opacity: 1; transform: scale3d(1, 1, 1); }
+  100% { opacity: 0; transform: scale3d(0.89, 0.89, 1); }
+}
+
+.os-win-anim-beetle-open,
+.os-win-anim-beetle-restore { animation: os-win-beetle-open 430ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.os-win-anim-beetle-minimize { animation: os-win-beetle-minimize 350ms cubic-bezier(0.32, 0, 0.67, 0) both; }
+.os-win-anim-beetle-close { animation: os-win-close-pop 190ms cubic-bezier(0.4, 0, 1, 1) both; }
+
+.os-win-anim-macos-open,
+.os-win-anim-macos-restore { animation: os-win-macos-open 420ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.os-win-anim-macos-minimize { animation: os-win-macos-minimize 370ms cubic-bezier(0.32, 0, 0.67, 0) both; }
+.os-win-anim-macos-close { animation: os-win-close-pop 190ms cubic-bezier(0.4, 0, 1, 1) both; }
+
+.os-win-anim-windows-open { animation: os-win-windows-open 230ms cubic-bezier(0.1, 0.9, 0.2, 1) both; }
+.os-win-anim-windows-restore { animation: os-win-windows-restore 250ms cubic-bezier(0.1, 0.9, 0.2, 1) both; }
+.os-win-anim-windows-minimize { animation: os-win-windows-minimize 210ms cubic-bezier(0.7, 0, 0.84, 0) both; }
+.os-win-anim-windows-close { animation: os-win-close-pop 150ms cubic-bezier(0.4, 0, 1, 1) both; }
+
+.os-win-anim-ubuntu-open,
+.os-win-anim-ubuntu-restore { animation: os-win-ubuntu-open 300ms cubic-bezier(0.18, 0.89, 0.32, 1.05) both; }
+.os-win-anim-ubuntu-minimize { animation: os-win-ubuntu-minimize 240ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+.os-win-anim-ubuntu-close { animation: os-win-close-pop 175ms ease-in both; }
+
+@keyframes os-dialog-pop {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.95); }
+  100% { opacity: 1; transform: none; }
+}
+
+.os-dialog-pop-beetle,
+.os-dialog-pop-macos { animation: os-dialog-pop 260ms cubic-bezier(0.22, 1, 0.36, 1); }
+.os-dialog-pop-windows { animation: os-dialog-pop 190ms cubic-bezier(0.1, 0.9, 0.2, 1); }
+.os-dialog-pop-ubuntu { animation: os-dialog-pop 230ms cubic-bezier(0.18, 0.89, 0.32, 1.05); }
+
+@media (prefers-reduced-motion: reduce) {
+  [class*="os-win-anim-"],
+  [class*="os-dialog-pop-"] { animation-duration: 1ms !important; }
+}

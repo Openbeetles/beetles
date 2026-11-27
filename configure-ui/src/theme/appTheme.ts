@@ -26,8 +26,13 @@ const R_CHIP = LAYOUT_TOKENS.radiusChip
 /** 预留：卡片内图片不再做 hover 缩放，避免无意义动效 */
 export const cardImageHoverSx = {} as const
 
-export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
+export function createAppTheme(
+  mode: ThemeMode,
+  brand: ThemeBrand,
+  options?: { reducedAtmosphere?: boolean },
+) {
   const tokens = getThemeTokens(mode, brand)
+  const reducedAtmosphere = options?.reducedAtmosphere === true
 
   return createTheme({
     cssVariables: true,
@@ -134,7 +139,7 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
         styleOverrides: {
           ':root': {
             '--font-brand':
-              "'Orbitron', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+              "'Audiowide', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
             scrollBehavior: 'smooth',
             '--background': tokens.background,
             '--foreground': tokens.foreground,
@@ -142,24 +147,30 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
             '--surface': tokens.surface,
             '--muted': tokens.muted,
             '--border': tokens.border,
-            /**
-             * 表单层次（派生自 border + card，随品牌/深浅切换）：
-             * 毛玻璃体系下需减少 border 混色量，避免灰感渗透。
-             */
-            '--form-group-well': `color-mix(in srgb, ${tokens.border} ${mode === 'light' ? 7 : 8}%, ${tokens.card})`,
-            '--input-idle-well': `color-mix(in srgb, ${tokens.border} ${mode === 'light' ? 6 : 5}%, ${tokens.card})`,
+            '--form-group-well':
+              mode === 'light'
+                ? 'rgba(240, 245, 252, 0.65)'
+                : 'rgba(255, 255, 255, 0.04)',
+            '--input-surface':
+              mode === 'light'
+                ? 'rgba(255, 255, 255, 0.96)'
+                : 'rgba(15, 23, 42, 0.42)',
+            '--input-idle-well':
+              mode === 'light'
+                ? 'rgba(236, 242, 251, 0.72)'
+                : 'rgba(0, 0, 0, 0.24)',
             '--form-outline-rest':
               mode === 'light'
-                ? 'color-mix(in srgb, var(--border) 18%, transparent)'
-                : 'color-mix(in srgb, var(--border) 16%, transparent)',
+                ? 'rgba(148, 163, 184, 0.16)'
+                : 'rgba(255, 255, 255, 0.075)',
             '--outlined-border-rest':
               mode === 'light'
-                ? 'color-mix(in srgb, var(--border) 26%, transparent)'
-                : 'color-mix(in srgb, var(--border) 22%, transparent)',
+                ? 'rgba(148, 163, 184, 0.28)'
+                : 'rgba(255, 255, 255, 0.10)',
             '--outlined-border-hover':
               mode === 'light'
-                ? 'color-mix(in srgb, var(--border) 38%, transparent)'
-                : 'color-mix(in srgb, var(--border) 34%, transparent)',
+                ? 'color-mix(in srgb, var(--primary) 32%, transparent)'
+                : 'color-mix(in srgb, var(--primary) 42%, transparent)',
             '--primary': tokens.primary,
             '--primary-soft': tokens.primarySoft,
             '--primary-fg': tokens.primaryFg,
@@ -248,23 +259,43 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
              */
             '--card-glass':
               mode === 'light'
-                ? `color-mix(in srgb, ${tokens.card} 40%, transparent)`
-                : `color-mix(in srgb, ${tokens.card} 30%, transparent)`,
+                ? 'rgba(255, 255, 255, 0.58)'
+                : 'rgba(24, 30, 44, 0.62)',
+            '--window-sidebar-glass':
+              mode === 'light'
+                ? 'rgba(238, 243, 250, 0.68)'
+                : 'rgba(18, 23, 35, 0.72)',
+            '--window-canvas-glass':
+              mode === 'light'
+                ? 'rgba(247, 250, 254, 0.86)'
+                : 'rgba(22, 28, 42, 0.88)',
+            '--window-group-surface':
+              mode === 'light'
+                ? 'rgba(255, 255, 255, 0.84)'
+                : 'rgba(32, 40, 58, 0.72)',
+            '--dock-glass':
+              mode === 'light'
+                ? 'rgba(255, 255, 255, 0.46)'
+                : 'rgba(20, 26, 38, 0.54)',
+            '--dialog-glass':
+              mode === 'light'
+                ? 'rgba(250, 252, 255, 0.92)'
+                : 'rgba(22, 28, 42, 0.92)',
             '--card-glass-border':
               mode === 'light'
-                ? 'rgba(255, 255, 255, 0.72)'
-                : `color-mix(in srgb, #fff 13%, color-mix(in srgb, ${tokens.border} 10%, transparent))`,
+                ? 'rgba(255, 255, 255, 0.86)'
+                : 'rgba(255, 255, 255, 0.11)',
             '--card-glass-shadow':
               mode === 'light'
                 ? [
-                    '0 12px 40px -12px rgba(0, 0, 0, 0.08)',
-                    '0 2px 8px -4px rgba(0, 0, 0, 0.04)',
-                    'inset 0 1px 0 rgba(255, 255, 255, 0.90)',
+                    '0 24px 56px -20px rgba(15, 23, 42, 0.11)',
+                    '0 6px 18px -6px rgba(15, 23, 42, 0.05)',
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.94)',
                   ].join(', ')
                 : [
-                    '0 12px 40px -12px rgba(0, 0, 0, 0.30)',
-                    '0 2px 8px -4px rgba(0, 0, 0, 0.16)',
-                    `inset 0 1px 0 color-mix(in srgb, #fff 15%, transparent)`,
+                    '0 28px 64px -18px rgba(0, 0, 0, 0.52)',
+                    '0 8px 20px -6px rgba(0, 0, 0, 0.32)',
+                    'inset 0 1px 0 rgba(255, 255, 255, 0.12)',
                   ].join(', '),
             /** 任务栏条带本身不外投；立体靠 `--os3d-chrome-taskbar-stack`（见 shellChromeSurface） */
             '--shadow-shell-taskbar': 'none',
@@ -300,12 +331,14 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
           },
           body: {
             backgroundColor: 'var(--background)',
-            backgroundImage: [
-              'radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--primary) 16%, transparent) 0%, transparent 34%)',
-              'radial-gradient(circle at 86% 8%, color-mix(in srgb, var(--accent) 14%, transparent) 0%, transparent 28%)',
-              'radial-gradient(circle at 55% 90%, color-mix(in srgb, var(--primary) 7%, transparent) 0%, transparent 22%)',
-              'linear-gradient(180deg, color-mix(in srgb, var(--surface) 52%, var(--background)) 0%, var(--background) 40%, color-mix(in srgb, var(--background) 98%, var(--foreground)) 100%)',
-            ].join(', '),
+            backgroundImage: reducedAtmosphere
+              ? 'linear-gradient(180deg, color-mix(in srgb, var(--surface) 45%, var(--background)) 0%, var(--background) 100%)'
+              : [
+                  'radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--primary) 14%, transparent) 0%, transparent 36%)',
+                  'radial-gradient(circle at 86% 8%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 30%)',
+                  'radial-gradient(circle at 55% 92%, color-mix(in srgb, var(--primary) 6%, transparent) 0%, transparent 24%)',
+                  'linear-gradient(180deg, color-mix(in srgb, var(--surface) 52%, var(--background)) 0%, var(--background) 42%, color-mix(in srgb, var(--background) 98%, var(--foreground)) 100%)',
+                ].join(', '),
             backgroundAttachment: 'fixed',
             color: 'var(--foreground)',
             WebkitFontSmoothing: 'antialiased',
@@ -410,14 +443,13 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
             },
           },
           outlined: {
-            backgroundColor: 'color-mix(in srgb, var(--card) 72%, var(--surface))',
-            backgroundImage:
-              'linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent) 0%, color-mix(in srgb, #fff 4%, transparent) 52%, transparent 100%)',
-            borderColor: 'color-mix(in srgb, var(--primary) 12%, var(--border))',
-            boxShadow: 'var(--os3d-control-soft-lift-stack)',
+            backgroundColor: 'var(--input-surface)',
+            backgroundImage: 'none',
+            borderColor: 'var(--outlined-border-rest)',
+            boxShadow: '0 1px 2px rgba(148, 163, 184, 0.08)',
             '&:hover': {
-              borderColor: 'color-mix(in srgb, var(--primary) 22%, var(--border))',
-              backgroundColor: 'color-mix(in srgb, var(--primary) 4%, var(--card))',
+              borderColor: 'var(--outlined-border-hover)',
+              backgroundColor: 'var(--card)',
               transform: 'translateY(-0.5px)',
             },
             '&:active': { transform: 'translateY(0)' },
@@ -467,11 +499,11 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
         styleOverrides: {
           root: {
             borderRadius: R_CARD,
-            border: '1px solid color-mix(in srgb, var(--border) 14%, transparent)',
-            boxShadow: 'var(--os3d-content-plate-stack)',
-            backgroundColor: 'var(--card)',
-            backgroundImage:
-              'linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent) 0%, color-mix(in srgb, #fff 5%, transparent) 36%, transparent 92%)',
+            border: '1px solid var(--card-glass-border)',
+            boxShadow: 'var(--card-glass-shadow)',
+            backgroundColor: 'var(--card-glass)',
+            backdropFilter: 'blur(28px) saturate(1.4)',
+            WebkitBackdropFilter: 'blur(28px) saturate(1.4)',
           },
         },
       },
@@ -509,8 +541,24 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
         },
       },
       MuiInputLabel: {
+        defaultProps: {
+          shrink: true,
+        },
         styleOverrides: {
           root: {
+            position: 'static',
+            transform: 'none',
+            marginBottom: '6px',
+            maxWidth: '100%',
+            pointerEvents: 'auto',
+            fontSize: 'var(--font-size-caption)',
+            fontWeight: 600,
+            lineHeight: 1.3,
+            letterSpacing: '0.01em',
+            color: 'var(--text-secondary)',
+            '&.Mui-focused': {
+              color: 'var(--primary)',
+            },
             '&.Mui-disabled': {
               color: 'var(--text-tertiary)',
               opacity: 1,
@@ -518,23 +566,62 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
           },
         },
       },
+      MuiFormHelperText: {
+        styleOverrides: {
+          root: {
+            marginLeft: 2,
+            marginRight: 0,
+            marginTop: 5,
+            fontSize: '0.78rem',
+            lineHeight: 1.4,
+            color: 'var(--text-tertiary)',
+          },
+        },
+      },
       MuiOutlinedInput: {
+        defaultProps: {
+          notched: false,
+        },
         styleOverrides: {
           root: {
             borderRadius: R,
-            backgroundColor: 'color-mix(in srgb, var(--card) 62%, var(--surface))',
-            backgroundImage:
-              'linear-gradient(180deg, color-mix(in srgb, #fff 12%, transparent) 0%, color-mix(in srgb, #fff 4%, transparent) 44%, transparent 90%)',
-            /** 静止：输入沉在浅槽；聚焦：略抬起，与凹底形成对照 */
-            boxShadow: 'var(--os3d-micro-well-stack)',
+            minHeight: LAYOUT_TOKENS.formControlHeight,
+            backgroundColor: 'var(--input-surface)',
+            backgroundImage: 'none',
+            boxShadow:
+              mode === 'light'
+                ? '0 1px 2px rgba(148, 163, 184, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95)'
+                : 'inset 0 1px 2px rgba(0, 0, 0, 0.22)',
             transition:
-              'background-color var(--transition-duration) ease, box-shadow var(--transition-duration) var(--ease-out-smooth), background-image var(--transition-duration) ease',
+              'background-color var(--transition-duration) ease, box-shadow var(--transition-duration) var(--ease-out-smooth)',
+            '&.MuiInputBase-sizeSmall': {
+              minHeight: 34,
+            },
+            '&.MuiInputBase-multiline': {
+              minHeight: 'auto',
+              padding: '8px 12px',
+            },
+            '& .MuiOutlinedInput-input': {
+              padding: '8.5px 12px',
+              fontSize: 'var(--font-size-body-sm)',
+            },
+            '& .MuiOutlinedInput-inputSizeSmall': {
+              padding: '5.5px 10px',
+            },
+            '& .MuiInputBase-inputMultiline': {
+              padding: 0,
+            },
+            '& legend': {
+              display: 'none',
+            },
             '& .MuiOutlinedInput-notchedOutline': {
+              top: 0,
               borderColor: 'var(--outlined-border-rest)',
-              transition: 'border-color var(--transition-duration-emphasized) var(--ease-emphasized), border-width var(--transition-duration) ease',
+              transition:
+                'border-color var(--transition-duration-emphasized) var(--ease-emphasized), border-width var(--transition-duration) ease',
             },
             '& .MuiInputBase-input::placeholder': {
-              opacity: 0.7,
+              opacity: 0.72,
               color: 'var(--muted)',
             },
             '&:hover .MuiOutlinedInput-notchedOutline': {
@@ -542,26 +629,22 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
             },
             '&.Mui-focused': {
               backgroundColor: 'var(--card)',
-              backgroundImage:
-                'linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent) 0%, color-mix(in srgb, #fff 5%, transparent) 48%, transparent 92%)',
-              boxShadow: 'var(--os3d-control-soft-lift-stack)',
+              boxShadow: '0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent)',
               '& .MuiOutlinedInput-notchedOutline': {
-                borderColor: 'color-mix(in srgb, var(--primary) 22%, var(--border))',
+                borderColor: 'color-mix(in srgb, var(--primary) 64%, var(--border))',
                 borderWidth: 1,
               },
             },
-            /**
-             * 禁用态：贴近卡片底、弱描边（默认 disabled 偏闷、偏深）。
-             * Disabled: lighter well + subtler outline than MUI default.
-             */
             '&.Mui-disabled': {
               opacity: 1,
               backgroundColor:
-                'color-mix(in srgb, var(--card) 94%, var(--foreground))',
+                mode === 'light'
+                  ? 'rgba(244, 247, 252, 0.8)'
+                  : 'rgba(15, 23, 42, 0.25)',
               boxShadow: 'none',
               '& .MuiOutlinedInput-notchedOutline': {
                 borderColor:
-                  'color-mix(in srgb, var(--border) 12%, transparent)',
+                  'color-mix(in srgb, var(--border) 32%, transparent)',
               },
               '& .MuiInputBase-input': {
                 color: 'var(--text-tertiary)',
@@ -627,71 +710,77 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
       MuiSwitch: {
         defaultProps: { disableRipple: true },
         styleOverrides: {
-          /**
-           * MUI Root 默认 `overflow:hidden` 会裁掉滑块描边/外阴影（尤其未选态靠左时）。
-           * 已用收紧的 `input` 尺寸，可改为 visible 避免圆角被「切直边」。
-           */
           root: {
+            width: 42,
+            height: 24,
+            padding: 0,
             overflow: 'visible',
+            display: 'inline-flex',
+            flexShrink: 0,
           },
-          /**
-           * MUI 默认将 `input` 设为 `width:300%; left:-100%` 以扩大触控区，会导致
-           * DevTools/布局测量出现远大于轨道的「幽灵宽度」并像溢出父级。收紧到 switchBase 内。
-           * Default oversized invisible input is constrained to the thumb hit area.
-           */
+          sizeSmall: {
+            width: 34,
+            height: 20,
+            padding: 0,
+            '& .MuiSwitch-switchBase': {
+              padding: 3,
+              '&.Mui-checked': {
+                transform: 'translateX(14px)',
+              },
+            },
+            '& .MuiSwitch-thumb': {
+              width: 14,
+              height: 14,
+            },
+          },
           switchBase: {
-            color: 'var(--card)',
+            padding: 3,
+            color: '#ffffff',
+            transitionDuration: '180ms',
+            '&:hover': {
+              backgroundColor: 'transparent',
+            },
             '& .MuiSwitch-input': {
               left: 0,
               width: '100%',
               height: '100%',
             },
-            '& .MuiSwitch-thumb': {
-              backgroundColor: 'var(--card)',
-              backgroundImage:
-                'linear-gradient(180deg, color-mix(in srgb, var(--foreground) 14%, transparent) 0%, transparent 58%)',
-              border:
-                '1px solid color-mix(in srgb, var(--foreground) 18%, transparent)',
-              boxShadow:
-                '0 1px 3px color-mix(in srgb, var(--foreground) 32%, transparent), inset 0 1px 0 color-mix(in srgb, var(--foreground) 20%, transparent)',
-            },
             '&.Mui-checked': {
-              color: 'var(--primary)',
-              '& .MuiSwitch-thumb': {
-                backgroundImage:
-                  'linear-gradient(180deg, color-mix(in srgb, var(--primary-fg) 38%, transparent) 0%, transparent 55%)',
-                border:
-                  '1px solid color-mix(in srgb, var(--primary) 50%, transparent)',
-                boxShadow:
-                  '0 1px 3px color-mix(in srgb, var(--primary) 30%, transparent), inset 0 1px 0 color-mix(in srgb, var(--primary-fg) 28%, transparent)',
+              transform: 'translateX(18px)',
+              color: '#ffffff',
+              '&:hover': {
+                backgroundColor: 'transparent',
               },
               '& + .MuiSwitch-track': {
-                backgroundColor: 'color-mix(in srgb, var(--primary) 40%, transparent)',
-                border:
-                  '1px solid color-mix(in srgb, var(--primary) 48%, transparent)',
+                backgroundColor: 'var(--primary)',
                 opacity: 1,
-                boxShadow:
-                  'inset 0 1px 2px color-mix(in srgb, var(--foreground) 10%, transparent)',
+                border: 'none',
               },
             },
-            '&.Mui-focusVisible': {
-              outline: 'var(--focus-ring-width) solid var(--primary)',
-              outlineOffset: 2,
-              borderRadius: 999,
+            '&.Mui-focusVisible .MuiSwitch-thumb': {
+              boxShadow: '0 0 0 3px color-mix(in srgb, var(--primary) 32%, transparent)',
             },
-            '@media (prefers-reduced-motion: reduce)': {
-              '& .MuiSwitch-thumb': {
-                transition: 'none',
-              },
+            '&.Mui-disabled + .MuiSwitch-track': {
+              opacity: 0.45,
             },
           },
+          thumb: {
+            width: 18,
+            height: 18,
+            borderRadius: '50%',
+            backgroundColor: '#ffffff',
+            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.22), 0 0 0 0.5px rgba(15, 23, 42, 0.06)',
+          },
           track: {
-            opacity: 1,
             borderRadius: 999,
-            border: '1px solid var(--outlined-border-rest)',
-            backgroundColor: 'var(--input-idle-well)',
-            boxShadow:
-              'inset 0 1px 2px color-mix(in srgb, var(--foreground) 9%, transparent)',
+            opacity: 1,
+            border: 'none',
+            backgroundColor:
+              mode === 'light'
+                ? 'rgba(120, 130, 148, 0.28)'
+                : 'rgba(148, 163, 184, 0.30)',
+            boxShadow: 'inset 0 1px 2px rgba(15, 23, 42, 0.08)',
+            transition: 'background-color 180ms ease',
           },
         },
       },
@@ -810,15 +899,20 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
       },
       MuiDialog: {
         styleOverrides: {
+          backdrop: {
+            backgroundColor: 'var(--backdrop-overlay)',
+            backdropFilter: 'blur(6px)',
+            WebkitBackdropFilter: 'blur(6px)',
+          },
           paper: {
             borderRadius: R_CARD,
             border: '1px solid var(--card-glass-border)',
             boxShadow: 'var(--card-glass-shadow)',
-            backgroundColor: 'var(--card-glass)',
+            backgroundColor: 'var(--dialog-glass)',
             backgroundImage:
-              'linear-gradient(135deg, color-mix(in srgb, #fff 14%, transparent) 0%, transparent 55%)',
-            backdropFilter: 'blur(36px) saturate(1.6)',
-            WebkitBackdropFilter: 'blur(36px) saturate(1.6)',
+              'linear-gradient(135deg, color-mix(in srgb, #fff 12%, transparent) 0%, transparent 55%)',
+            backdropFilter: 'blur(36px) saturate(1.5)',
+            WebkitBackdropFilter: 'blur(36px) saturate(1.5)',
           },
         },
       },
@@ -895,61 +989,89 @@ export function createAppTheme(mode: ThemeMode, brand: ThemeBrand) {
         defaultProps: { arrow: true },
         styleOverrides: {
           tooltip: {
-            backgroundColor: 'var(--foreground)',
-            color: 'var(--background)',
-            fontSize: 'var(--font-size-caption)',
+            backgroundColor:
+              mode === 'light'
+                ? 'rgba(30, 35, 48, 0.90)'
+                : 'rgba(20, 26, 36, 0.94)',
+            color: '#f8fafc',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
+            backdropFilter: 'blur(12px)',
+            WebkitBackdropFilter: 'blur(12px)',
+            fontSize: '0.78rem',
             fontWeight: 500,
-            borderRadius: R_CHIP,
-            padding: LAYOUT_TOKENS.tooltipPadding,
+            borderRadius: 'calc(var(--radius-chip) - 2px)',
+            padding: '5px 10px',
+            boxShadow: '0 8px 20px -8px rgba(0, 0, 0, 0.35)',
           },
-          arrow: { color: 'var(--foreground)' },
+          arrow: {
+            color:
+              mode === 'light'
+                ? 'rgba(30, 35, 48, 0.90)'
+                : 'rgba(20, 26, 36, 0.94)',
+          },
         },
       },
       MuiToggleButtonGroup: {
         styleOverrides: {
           root: {
-            gap: LAYOUT_TOKENS.toggleGroupGap,
-            minHeight: LAYOUT_TOKENS.formControlHeight,
-            borderRadius: 'var(--radius-control)',
-            backgroundColor: 'color-mix(in srgb, var(--surface) 62%, var(--card))',
-            backgroundImage:
-              'linear-gradient(180deg, color-mix(in srgb, #fff 12%, transparent) 0%, color-mix(in srgb, #fff 4%, transparent) 50%, transparent 100%)',
-            boxShadow: 'var(--os3d-micro-well-stack)',
-            alignItems: 'stretch',
+            display: 'inline-flex',
+            flexWrap: 'nowrap',
+            overflowX: 'auto',
+            maxWidth: '100%',
+            scrollbarWidth: 'none',
+            '&::-webkit-scrollbar': {
+              display: 'none',
+            },
+            padding: 4,
+            gap: 4,
+            minHeight: 36,
+            borderRadius: '11px',
+            backgroundColor: 'var(--input-idle-well)',
+            backgroundImage: 'none',
+            boxShadow: 'none',
+            alignItems: 'center',
+            '&.MuiToggleButtonGroup-fullWidth': {
+              display: 'flex',
+              width: '100%',
+              '& .MuiToggleButtonGroup-grouped': {
+                flex: 1,
+              },
+            },
           },
           grouped: {
-            border: '1px solid color-mix(in srgb, var(--border) 9%, transparent)',
-            borderRadius: 'var(--radius-control) !important',
+            flex: '0 0 auto',
+            whiteSpace: 'nowrap',
+            border: 'none !important',
+            borderRadius: '8px !important',
             textTransform: 'none',
             fontWeight: 600,
-            fontSize: 'var(--font-size-body-sm)',
-            minHeight: LAYOUT_TOKENS.formControlHeight,
+            fontSize: '0.8125rem',
+            minHeight: 28,
             paddingTop: 0,
             paddingBottom: 0,
-            paddingLeft: LAYOUT_TOKENS.toggleButtonPaddingX,
-            paddingRight: LAYOUT_TOKENS.toggleButtonPaddingX,
+            paddingLeft: 14,
+            paddingRight: 14,
             alignItems: 'center',
             justifyContent: 'center',
             lineHeight: 1,
             transition:
-              'background-color var(--transition-duration) ease, color var(--transition-duration) ease, border-color var(--transition-duration) ease, box-shadow var(--transition-duration) ease',
-            backgroundColor: 'color-mix(in srgb, var(--card) 64%, transparent)',
-            color: 'var(--muted)',
-            boxShadow: 'var(--os3d-control-soft-lift-stack)',
+              'background-color 150ms ease, color 150ms ease, box-shadow 150ms ease',
+            backgroundColor: 'transparent',
+            color: 'var(--text-secondary)',
+            boxShadow: 'none',
             '&.Mui-selected': {
-              backgroundColor: 'color-mix(in srgb, var(--primary) 6%, var(--card))',
+              backgroundColor: 'var(--card)',
               color: 'var(--primary)',
-              borderColor: 'color-mix(in srgb, var(--primary) 16%, var(--border))',
-              boxShadow: 'var(--os3d-selection-pill-stack)',
+              boxShadow: '0 2px 6px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04)',
               position: 'relative',
               zIndex: 1,
               '&:hover': {
-                backgroundColor: 'color-mix(in srgb, var(--primary) 7%, var(--card))',
+                backgroundColor: 'var(--card)',
               },
             },
             '&:hover': {
-              backgroundColor: 'color-mix(in srgb, var(--foreground) 2%, var(--card))',
-              color: 'var(--foreground)',
+              backgroundColor: 'color-mix(in srgb, var(--foreground) 4%, transparent)',
+              color: 'var(--text-primary)',
             },
           },
         },

@@ -330,12 +330,12 @@ export function os3dRootCssVars(mode: ThemeMode): Record<string, string> {
      */
     "--os3d-micro-well-stack": dark
       ? [
-          "inset 0 3px 7px color-mix(in srgb, #000 18%, transparent)",
+          "inset 0 2px 5px color-mix(in srgb, #000 18%, transparent)",
           "inset 0 1px 0 color-mix(in srgb, var(--foreground) 3%, transparent)",
         ].join(", ")
       : [
-          "inset 0 4px 10px color-mix(in srgb, var(--foreground) 4.5%, transparent)",
-          "inset 0 1px 0 color-mix(in srgb, #fff 24%, transparent)",
+          "inset 0 1px 2px rgba(148, 163, 184, 0.12)",
+          "0 1px 0 rgba(255, 255, 255, 0.9)",
         ].join(", "),
 
     /**

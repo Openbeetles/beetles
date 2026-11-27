@@ -51,53 +51,6 @@ const CAPABILITIES: AccountCapability[] = [
   "contacts_directory",
 ];
 
-const ACCOUNT_FILTER_GROUP_SX = {
-  flexWrap: "wrap",
-  gap: 0.375,
-  p: 0.25,
-  borderRadius: "var(--radius-control)",
-  bgcolor: "color-mix(in srgb, var(--surface) 76%, var(--card))",
-  backgroundImage:
-    "linear-gradient(180deg, color-mix(in srgb, #fff 14%, transparent) 0%, transparent 100%)",
-  boxShadow: [
-    "inset 0 1px 0 color-mix(in srgb, #fff 44%, transparent)",
-    "inset 0 -1px 0 color-mix(in srgb, var(--foreground) 3%, transparent)",
-  ].join(", "),
-  "& .MuiToggleButtonGroup-grouped": {
-    minHeight: LAYOUT_TOKENS.buttonMinHeightSmall,
-    px: 1.25,
-    py: 0,
-    border: "1px solid transparent",
-    borderRadius: "calc(var(--radius-control) - 1px) !important",
-    backgroundColor: "transparent",
-    backgroundImage: "none",
-    boxShadow: "none",
-    fontSize: "var(--font-size-caption)",
-    fontWeight: 600,
-    lineHeight: 1,
-    color: "color-mix(in srgb, var(--foreground) 72%, transparent)",
-    "&:hover": {
-      backgroundColor: "color-mix(in srgb, var(--foreground) 3%, var(--card))",
-      color: "var(--foreground)",
-      boxShadow: "none",
-    },
-    "&.Mui-selected": {
-      backgroundColor: "color-mix(in srgb, var(--primary) 6%, var(--card))",
-      backgroundImage:
-        "linear-gradient(180deg, color-mix(in srgb, #fff 18%, transparent) 0%, transparent 100%)",
-      color: "var(--primary)",
-      borderColor: "color-mix(in srgb, var(--primary) 16%, transparent)",
-      boxShadow: [
-        "inset 0 1px 0 color-mix(in srgb, #fff 54%, transparent)",
-        "0 1px 2px color-mix(in srgb, var(--foreground) 3.5%, transparent)",
-      ].join(", "),
-      "&:hover": {
-        backgroundColor: "color-mix(in srgb, var(--primary) 8%, var(--card))",
-      },
-    },
-  },
-} as const;
-
 /** 就绪状态圆点：与 MUI Chip semantic 对齐 */
 const READINESS_DOT_BG: Record<AccountCardStatusColor, string> = {
   success: "success.main",
@@ -134,13 +87,11 @@ const ACCOUNT_CARD_SX = {
   color: "inherit",
   bgcolor: "var(--card)",
   backgroundImage: LIST_CARD_PLATE_BACKGROUND_IMAGE,
-  boxShadow: [
-    "var(--os3d-content-plate-stack)",
-    "inset 0 1px 0 color-mix(in srgb, #fff 48%, transparent)",
-  ].join(", "),
+  boxShadow: "0 2px 8px color-mix(in srgb, var(--foreground) 4%, transparent)",
   transition: [
     "transform var(--transition-duration) var(--ease-out-smooth)",
     "box-shadow var(--transition-duration) var(--ease-out-smooth)",
+    "border-color var(--transition-duration) var(--ease-out-smooth)",
   ].join(", "),
   "&:focus-visible": {
     outline: "2px solid color-mix(in srgb, var(--primary) 55%, transparent)",
@@ -149,11 +100,8 @@ const ACCOUNT_CARD_SX = {
   "@media (hover: hover)": {
     "&:hover": {
       transform: "translateY(-1px)",
-      boxShadow: [
-        "var(--os3d-content-plate-stack)",
-        "0 14px 36px -26px color-mix(in srgb, var(--foreground) 10%, transparent)",
-        "inset 0 1px 0 color-mix(in srgb, #fff 52%, transparent)",
-      ].join(", "),
+      borderColor: "color-mix(in srgb, var(--primary) 32%, var(--border))",
+      boxShadow: "0 8px 24px -10px color-mix(in srgb, var(--foreground) 12%, transparent)",
       "& [data-account-card-cta]": {
         color: "var(--primary)",
         opacity: 1,
@@ -330,14 +278,7 @@ export function AccountsPage() {
           />
         ) : (
           <Stack spacing={2} sx={{ width: "100%" }}>
-            <Box
-              sx={{
-                display: "flex",
-                flexWrap: "wrap",
-                alignItems: "center",
-                gap: 1.5,
-              }}
-            >
+            <Box sx={{ minWidth: 0, maxWidth: "100%", display: "flex" }}>
               <ToggleButtonGroup
                 exclusive
                 size="small"
@@ -345,8 +286,12 @@ export function AccountsPage() {
                 onChange={(_, v: CapabilityFilter | null) => {
                   if (v != null) setCapFilter(v);
                 }}
+                onWheel={(e) => {
+                  if (e.deltaY !== 0 && e.currentTarget.scrollWidth > e.currentTarget.clientWidth) {
+                    e.currentTarget.scrollLeft += e.deltaY;
+                  }
+                }}
                 aria-label={t("accounts.filterByCapability")}
-                sx={ACCOUNT_FILTER_GROUP_SX}
               >
                 <ToggleButton value="all">{t("accounts.filterAll")}</ToggleButton>
                 {CAPABILITIES.map((c) => (

@@ -107,31 +107,43 @@ export function SettingsSection({
   if (pinHeader) {
     return (
       <Box
-        sx={{
-          ...surfaceSx,
-          p: PANEL_SECTION_PADDING,
-          backgroundImage:
-            surfaceTone === "loading"
-              ? undefined
-              : [
-                  "linear-gradient(180deg, color-mix(in srgb, var(--surface) 54%, transparent) 0%, transparent 100%)",
-                  "linear-gradient(135deg, color-mix(in srgb, var(--primary) 2.5%, transparent) 0%, transparent 100%)",
-                ].join(", "),
-          display: "flex",
-          flexDirection: "column",
-          flex: 1,
-          minHeight: 0,
-          overflow: "hidden",
-          ...sxProp,
-        }}
+        sx={[
+          {
+            bgcolor: "transparent",
+            border: "none",
+            boxShadow: "none",
+            p: 0,
+            display: "flex",
+            flexDirection: "column",
+            flex: "1 1 auto",
+            minHeight: 0,
+            height: "100%",
+            overflow: "hidden",
+          },
+          ...(Array.isArray(sxProp) ? sxProp : sxProp ? [sxProp] : []),
+        ]}
       >
-        <Box sx={{ flexShrink: 0 }}>{headerBlock}</Box>
+        <Box
+          sx={{
+            flexShrink: 0,
+            px: { xs: 2.5, sm: 3.5 },
+            pt: { xs: 2.25, sm: 2.75 },
+            pb: 1.5,
+            borderBottom: "1px solid var(--form-outline-rest)",
+            bgcolor: "transparent",
+            "& > :last-child": { mb: 0 },
+          }}
+        >
+          {headerBlock}
+        </Box>
         <Box
           data-app-scroll-region
           sx={{
-            flex: 1,
+            flex: "1 1 auto",
             minHeight: 0,
             width: "100%",
+            px: { xs: 2.5, sm: 3.5 },
+            py: 2.5,
             boxSizing: "border-box",
             overflow: "auto",
             WebkitOverflowScrolling: "touch",

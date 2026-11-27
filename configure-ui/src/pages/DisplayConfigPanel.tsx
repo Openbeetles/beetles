@@ -291,19 +291,21 @@ export function DisplayConfigPanel() {
                     <MenuItem value="rgb">RGB</MenuItem>
                     <MenuItem value="bgr">BGR</MenuItem>
                   </TextField>
-                  <FormSwitchRow
-                    title={t("displayConfig.invertColors")}
-                    divider={false}
-                    control={
-                      <Switch
-                        checked={form.invert_colors}
-                        onChange={(_, checked) =>
-                          setField("invert_colors", checked)
-                        }
-                        disabled={!form.enabled}
-                      />
-                    }
-                  />
+                  <Box sx={{ display: "flex", alignItems: "flex-end", pb: 0.25 }}>
+                    <FormSwitchRow
+                      title={t("displayConfig.invertColors")}
+                      divider={false}
+                      control={
+                        <Switch
+                          checked={form.invert_colors}
+                          onChange={(_, checked) =>
+                            setField("invert_colors", checked)
+                          }
+                          disabled={!form.enabled}
+                        />
+                      }
+                    />
+                  </Box>
                   {showLinuxSpiByteSwap ? (
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
                       <FormSwitchRow
@@ -457,26 +459,28 @@ export function DisplayConfigPanel() {
                     />
                   ),
                 )}
-                <FormSwitchRow
-                  title={t("displayConfig.spiRstActiveHigh")}
-                  divider={false}
-                  control={
-                    <Switch
-                      checked={form.spi.rst_active_high}
-                      onChange={(_, checked) => {
-                        setDraft((prev) => ({
-                          ...(prev ?? form),
-                          spi: {
-                            ...(prev ?? form).spi,
-                            rst_active_high: checked,
-                          },
-                        }));
-                        editor.markDirty();
-                      }}
-                      disabled={!form.enabled || form.spi.rst == null}
-                    />
-                  }
-                />
+                <Box sx={{ display: "flex", alignItems: "flex-end", pb: 0.25 }}>
+                  <FormSwitchRow
+                    title={t("displayConfig.spiRstActiveHigh")}
+                    divider={false}
+                    control={
+                      <Switch
+                        checked={form.spi.rst_active_high}
+                        onChange={(_, checked) => {
+                          setDraft((prev) => ({
+                            ...(prev ?? form),
+                            spi: {
+                              ...(prev ?? form).spi,
+                              rst_active_high: checked,
+                            },
+                          }));
+                          editor.markDirty();
+                        }}
+                        disabled={!form.enabled || form.spi.rst == null}
+                      />
+                    }
+                  />
+                </Box>
                 <TextField
                   type="number"
                   label={t("displayConfig.spiFreqHz")}
@@ -497,23 +501,26 @@ export function DisplayConfigPanel() {
           ) : null}
 
           <FormSectionSub title={t("displayConfig.sleepTimeoutSecs")}>
-            <TextField
-              type="number"
-              label={t("displayConfig.sleepTimeoutSecs")}
-              helperText={
-                isLinuxRuntime
-                  ? t("displayConfig.sleepTimeoutSecsHelpLinux")
-                  : t("displayConfig.sleepTimeoutSecsHelp")
-              }
-              disabled={!form.enabled}
-              value={form.sleep_timeout_secs}
-              onChange={(e) => {
-                const n = asNumber(e.target.value);
-                if (n != null && n >= 0)
-                  setField("sleep_timeout_secs", Math.round(n));
-              }}
-              slotProps={{ htmlInput: { min: 0, max: 65535 } }}
-            />
+            <FormGrid>
+              <TextField
+                type="number"
+                hiddenLabel
+                aria-label={t("displayConfig.sleepTimeoutSecs")}
+                helperText={
+                  isLinuxRuntime
+                    ? t("displayConfig.sleepTimeoutSecsHelpLinux")
+                    : t("displayConfig.sleepTimeoutSecsHelp")
+                }
+                disabled={!form.enabled}
+                value={form.sleep_timeout_secs}
+                onChange={(e) => {
+                  const n = asNumber(e.target.value);
+                  if (n != null && n >= 0)
+                    setField("sleep_timeout_secs", Math.round(n));
+                }}
+                slotProps={{ htmlInput: { min: 0, max: 65535 } }}
+              />
+            </FormGrid>
           </FormSectionSub>
         </FormFieldStack>
       </SettingsSection>

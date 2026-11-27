@@ -318,8 +318,8 @@ export function StatRow({ label, value }: { label: string; value: string }) {
         display: "flex",
         justifyContent: "space-between",
         alignItems: "center",
-        gap: LAYOUT_TOKENS.spacingTitleToContent,
-        py: 1.1,
+        gap: 2,
+        py: 1.05,
       }}
     >
       <Typography
@@ -328,21 +328,25 @@ export function StatRow({ label, value }: { label: string; value: string }) {
           fontSize: "var(--font-size-caption)",
           fontWeight: 500,
           color: "var(--text-secondary)",
-          flex: "1 1 auto",
-          minWidth: 0,
+          flexShrink: 0,
+          whiteSpace: "nowrap",
         }}
       >
         {label}
       </Typography>
       <Typography
         variant="body2"
+        title={value}
         sx={{
           fontFamily: "var(--font-mono)",
           fontWeight: 500,
           fontSize: "var(--font-size-data-value)",
           color: "var(--text-primary)",
           textAlign: "right",
-          flexShrink: 0,
+          minWidth: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
+          whiteSpace: "nowrap",
         }}
       >
         {value}
@@ -725,8 +729,6 @@ export function DevicePage() {
           sx={{
             borderRadius: "var(--radius-full)",
             bgcolor: "color-mix(in srgb, var(--card) 50%, transparent)",
-            backdropFilter: "blur(var(--shell-chrome-blur))",
-            WebkitBackdropFilter: "blur(var(--shell-chrome-blur))",
           }}
         >
           {t("device.refreshDashboard")}
@@ -945,6 +947,7 @@ export function DevicePage() {
         sx={{
           ...PAGE_SCROLL_CANVAS_SX,
           gap: DASHBOARD_HOME_GRID_GAP,
+          px: { xs: 2, sm: 3 },
           py: { xs: 2, sm: 2.5, lg: 3 },
           boxSizing: "border-box",
         }}

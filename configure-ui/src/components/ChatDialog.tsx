@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
-import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import SendRoundedIcon from "@mui/icons-material/SendRounded";
 import { useTranslation } from "react-i18next";
 import { translateChatApiError } from "./chatErrors";
 import { shouldCloseChatDialog } from "./ChatDialogModel";
 import { ChatMarkdownMessage } from "./ChatMarkdownMessage";
+import { OsWindowDialog } from "./OsWindowDialog";
+import { OsAppWindow } from "../desktop/OsAppWindow";
 import {
   appendMarkdownStreamDelta,
   hasVisibleMarkdownText,
@@ -32,6 +33,9 @@ interface ChatDialogProps {
   open: boolean;
   onClose: () => void;
   onMinimize: () => void;
+  windowMode?: boolean;
+  pendingPrompt?: string | null;
+  onPendingPromptConsumed?: () => void;
 }
 
 interface ChatConversation {
@@ -61,6 +65,18 @@ const DEFAULT_CHAT_ID = "configure-ui:default";
 const SESSION_LIST_LIMIT = 20;
 const SESSION_MESSAGE_LIMIT = 50;
 
+function stripMarkdownPreview(raw: string): string {
+  return raw
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function conversationFromSession(
   session: ChatSessionSummary,
   fallbackTitle: string,
@@ -68,7 +84,7 @@ function conversationFromSession(
   return {
     id: session.chat_id,
     title: session.title?.trim() || fallbackTitle,
-    subtitle: session.last_message?.preview ?? "",
+    subtitle: stripMarkdownPreview(session.last_message?.preview ?? ""),
     timeKey: session.last_message ? "chat.recent" : undefined,
     online: true,
     messageCount: session.message_count,
@@ -110,74 +126,14 @@ function ChatStreamCaret() {
   return <span className="chat-stream-caret" aria-hidden="true" />;
 }
 
-function WindowControl({
-  label,
-  color,
-  ink,
-  children,
-  onClick,
-}: {
-  label: string;
-  color: string;
-  ink: string;
-  children: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <Tooltip title={label}>
-      <Box
-        component="button"
-        type="button"
-        aria-label={label}
-        onClick={onClick}
-        sx={{
-          width: 16,
-          height: 16,
-          p: 0,
-          border: "1px solid color-mix(in srgb, var(--foreground) 10%, transparent)",
-          borderRadius: "50%",
-          backgroundColor: color,
-          backgroundImage:
-            "linear-gradient(180deg, color-mix(in srgb, #fff 54%, transparent) 0%, transparent 62%)",
-          boxShadow:
-            "inset 0 1px 0 color-mix(in srgb, #fff 54%, transparent), 0 1px 2px color-mix(in srgb, var(--foreground) 12%, transparent)",
-          cursor: "pointer",
-          appearance: "none",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: ink,
-          lineHeight: 1,
-          "&:hover .window-control-symbol": {
-            opacity: 1,
-          },
-        }}
-      >
-        <Box
-          component="svg"
-          viewBox="0 0 14 14"
-          className="window-control-symbol"
-          sx={{
-            width: 14,
-            height: 14,
-            opacity: 0,
-            transition: "opacity var(--transition-duration) ease",
-            "& path": {
-              fill: "none",
-              stroke: "currentColor",
-              strokeWidth: 1.9,
-              strokeLinecap: "round",
-            },
-          }}
-        >
-          {children}
-        </Box>
-      </Box>
-    </Tooltip>
-  );
-}
-
-export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
+export function ChatDialog({
+  open,
+  onClose,
+  onMinimize,
+  windowMode = false,
+  pendingPrompt = null,
+  onPendingPromptConsumed,
+}: ChatDialogProps) {
   const { t } = useTranslation();
   const { api, canAccessProtectedApis } = useDeviceApi();
   const [fullScreen, setFullScreen] = useState(false);
@@ -234,9 +190,25 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
     onClose();
   };
 
-  const handleDialogClose = (_: object, reason: "backdropClick" | "escapeKeyDown") => {
+  const handleModalClose = (reason: "backdropClick" | "escapeKeyDown") => {
     if (!shouldCloseChatDialog(reason)) return;
     handleClose();
+  };
+
+  const handleNewSession = () => {
+    if (isStreaming) return;
+    const newId = `configure-ui:${Date.now()}`;
+    const newConv: ChatConversation = {
+      id: newId,
+      title: `${t("chat.defaultSessionTitle")} #${conversations.length + 1}`,
+      subtitle: "",
+      online: true,
+      messageCount: 0,
+    };
+    setConversations((prev) => [newConv, ...prev]);
+    setMessagesByChatId((prev) => ({ ...prev, [newId]: [] }));
+    setActiveId(newId);
+    setErrorText(null);
   };
 
   useEffect(() => {
@@ -509,8 +481,8 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
     }));
   };
 
-  const sendDraft = async () => {
-    const text = draft.trim();
+  const sendText = async (rawText: string) => {
+    const text = rawText.trim();
     if (!text || !activeConversation || isStreaming || !canAccessProtectedApis) return;
     const chatId = activeConversation.id;
     const assistantId = `local-assistant-${Date.now()}`;
@@ -555,144 +527,51 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
     }));
   };
 
-  return (
-    <Dialog
-      open={open}
-      onClose={handleDialogClose}
-      maxWidth={false}
-      fullScreen={fullScreen}
-      aria-labelledby={CHAT_DIALOG_TITLE_ID}
-      slotProps={{
-        backdrop: {
-          sx: {
-            backgroundColor: "var(--backdrop-overlay)",
-            backdropFilter: "blur(var(--glass-blur))",
-            WebkitBackdropFilter: "blur(var(--glass-blur))",
-          },
-        },
-        paper: {
-          sx: {
-            width: fullScreen
-              ? "100vw"
-              : "min(1040px, calc(100vw - 28px))",
-            height: fullScreen
-              ? "100vh"
-              : "min(720px, calc(100vh - 96px))",
-            maxWidth: "100vw",
-            maxHeight: "100vh",
-            m: fullScreen ? 0 : 2,
-            borderRadius: fullScreen ? 0 : "var(--radius-card)",
-            border: fullScreen ? "none" : "1px solid var(--form-outline-rest)",
-            backgroundColor: "var(--card)",
-            boxShadow: fullScreen ? "none" : "var(--os3d-content-plate-stack)",
-            overflow: "hidden",
-          },
-        },
-      }}
+  const sendDraft = () => sendText(draft);
+
+  useEffect(() => {
+    const text = pendingPrompt?.trim();
+    if (!open || !text || !sessionsLoaded || !activeConversation || isStreaming || !canAccessProtectedApis) {
+      return;
+    }
+    onPendingPromptConsumed?.();
+    const timer = window.setTimeout(() => {
+      void sendText(text);
+    }, 0);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, pendingPrompt, sessionsLoaded, activeConversation, isStreaming, canAccessProtectedApis]);
+
+  const newSessionBtn = (
+    <Button
+      size="small"
+      variant="outlined"
+      startIcon={<AddRoundedIcon fontSize="small" />}
+      disabled={isStreaming || !canAccessProtectedApis}
+      onClick={handleNewSession}
+      sx={{ minHeight: 28, px: 1.25, fontSize: "0.78rem", fontWeight: 600 }}
     >
+      {t("chat.newSession", { defaultValue: "新建会话" })}
+    </Button>
+  );
+
+  const chatBody = (
       <Box
         sx={{
-          height: "100%",
+          flex: 1,
           minHeight: 0,
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", md: "264px minmax(0, 1fr)" },
+          backgroundColor: "transparent",
         }}
       >
-        <Box
-          sx={{
-            minHeight: 58,
-            px: 2,
-            py: 1.1,
-            borderBottom:
-              "1px solid color-mix(in srgb, var(--border) 12%, transparent)",
-            display: "flex",
-            alignItems: "center",
-            gap: 1.4,
-            backgroundColor: "var(--card)",
-            backgroundImage:
-              "linear-gradient(180deg, color-mix(in srgb, #fff 10%, transparent) 0%, transparent 100%)",
-            boxShadow: "var(--os3d-chrome-titlebar-stack)",
-          }}
-        >
-          <Stack direction="row" spacing={0.75} alignItems="center">
-            <WindowControl
-              label={t("chat.close")}
-              color="var(--semantic-danger)"
-              ink="color-mix(in srgb, var(--semantic-danger) 62%, #491316)"
-              onClick={() => {
-                if (!shouldCloseChatDialog("explicit")) return;
-                handleClose();
-              }}
-            >
-              <path d="M4 4L10 10" />
-              <path d="M10 4L4 10" />
-            </WindowControl>
-            <WindowControl
-              label={t("chat.minimize")}
-              color="var(--semantic-warning)"
-              ink="color-mix(in srgb, var(--semantic-warning) 62%, #563600)"
-              onClick={onMinimize}
-            >
-              <path d="M4 7H10" />
-            </WindowControl>
-            <WindowControl
-              label={fullScreen ? t("chat.exitFullScreen") : t("chat.fullScreen")}
-              color="var(--semantic-success)"
-              ink="color-mix(in srgb, var(--semantic-success) 62%, #0b3e22)"
-              onClick={() => setFullScreen((value) => !value)}
-            >
-              {fullScreen ? (
-                <>
-                  <path d="M5 3.8H3.8V5" />
-                  <path d="M9 3.8H10.2V5" />
-                  <path d="M5 10.2H3.8V9" />
-                  <path d="M9 10.2H10.2V9" />
-                </>
-              ) : (
-                <>
-                  <path d="M4.2 6V4.2H6" />
-                  <path d="M8 4.2H9.8V6" />
-                  <path d="M9.8 8V9.8H8" />
-                  <path d="M6 9.8H4.2V8" />
-                </>
-              )}
-            </WindowControl>
-          </Stack>
-          <Typography
-            id={CHAT_DIALOG_TITLE_ID}
-            sx={{
-              minWidth: 0,
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-brand)",
-              fontSize: "var(--font-size-body-sm)",
-              fontWeight: 700,
-              letterSpacing: 0,
-              lineHeight: 1.2,
-            }}
-          >
-            {t("chat.title")}
-          </Typography>
-        </Box>
-
-        <Box
-          sx={{
-            flex: 1,
-            minHeight: 0,
-            display: "grid",
-            gridTemplateColumns: { xs: "1fr", md: "292px minmax(0, 1fr)" },
-            backgroundColor: "var(--form-group-well)",
-          }}
-        >
           <Box
             sx={{
               display: { xs: "none", md: "flex" },
               minHeight: 0,
               flexDirection: "column",
-              borderRight:
-                "1px solid color-mix(in srgb, var(--border) 14%, transparent)",
-              backgroundColor:
-                "color-mix(in srgb, var(--card) 76%, var(--surface))",
+              borderRight: "1px solid var(--form-outline-rest)",
+              backgroundColor: "var(--window-sidebar-glass)",
             }}
           >
             <Stack sx={{ px: 1.25, py: 1.25, overflow: "auto" }} spacing={0.75}>
@@ -724,39 +603,41 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
                     onClick={() => setActiveId(conversation.id)}
                     sx={{
                       width: "100%",
-                      minHeight: 74,
-                      p: 1.2,
+                      minHeight: 70,
+                      p: 1.15,
                       border: selected
-                        ? "1px solid color-mix(in srgb, var(--primary) 28%, var(--border))"
+                        ? "1px solid var(--card-glass-border)"
                         : "1px solid transparent",
-                      borderRadius: "var(--radius-control)",
+                      borderRadius: "12px",
                       backgroundColor: selected
-                        ? "color-mix(in srgb, var(--primary) 12%, var(--card))"
+                        ? "var(--window-group-surface)"
                         : "transparent",
                       boxShadow: selected
-                        ? "var(--os3d-selection-pill-stack)"
+                        ? "0 6px 16px -8px rgba(15, 23, 42, 0.08)"
                         : "none",
                       color: "inherit",
                       textAlign: "left",
                       cursor: "pointer",
                       display: "grid",
-                      gridTemplateColumns: "42px minmax(0, 1fr) auto",
+                      gridTemplateColumns: "40px minmax(0, 1fr) auto",
                       gap: 1,
                       alignItems: "center",
+                      transition: "background-color 140ms ease",
                       "&:hover": {
-                        backgroundColor:
-                          "color-mix(in srgb, var(--primary) 8%, var(--card))",
+                        backgroundColor: selected
+                          ? "var(--window-group-surface)"
+                          : "color-mix(in srgb, var(--foreground) 4.5%, transparent)",
                       },
                     }}
                   >
                     <Box
                       sx={{
-                        width: 42,
-                        height: 42,
-                        borderRadius: "var(--radius-control)",
+                        width: 40,
+                        height: 40,
+                        borderRadius: "11px",
                         display: "grid",
                         placeItems: "center",
-                        backgroundColor: "var(--surface)",
+                        backgroundColor: "color-mix(in srgb, var(--primary) 10%, var(--window-group-surface))",
                         position: "relative",
                       }}
                     >
@@ -996,18 +877,20 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
                         borderRadius: isUser
                           ? "16px 16px 5px 16px"
                           : "16px 16px 16px 5px",
-                        border: "1px solid color-mix(in srgb, var(--border) 14%, transparent)",
+                        border: isUser
+                          ? "none"
+                          : "1px solid var(--card-glass-border)",
                         backgroundColor: isUser
-                          ? "color-mix(in srgb, var(--primary) 84%, var(--card))"
-                          : "var(--card)",
+                          ? "var(--primary)"
+                          : "var(--window-group-surface)",
                         color: message.error
                           ? "var(--semantic-danger)"
                           : isUser
                             ? "var(--primary-fg)"
                             : "var(--text-primary)",
                         boxShadow: isUser
-                          ? "var(--os3d-selection-pill-stack)"
-                          : "var(--os3d-control-soft-lift-stack)",
+                          ? "0 6px 16px -6px color-mix(in srgb, var(--primary) 42%, transparent)"
+                          : "0 4px 14px -6px rgba(15, 23, 42, 0.08)",
                       }}
                     >
                       {showActivity ? (
@@ -1049,9 +932,8 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
             <Box
               sx={{
                 p: { xs: 1.2, sm: 1.5 },
-                borderTop:
-                  "1px solid color-mix(in srgb, var(--border) 12%, transparent)",
-                backgroundColor: "var(--card)",
+                borderTop: "1px solid var(--form-outline-rest)",
+                backgroundColor: "transparent",
               }}
             >
               <TextField
@@ -1088,7 +970,54 @@ export function ChatDialog({ open, onClose, onMinimize }: ChatDialogProps) {
             </Box>
           </Box>
         </Box>
-      </Box>
-    </Dialog>
+  );
+
+  if (windowMode) {
+    return (
+      <OsAppWindow
+        windowId="chat"
+        icon={<Os3dIcon src={OS_ICON_NAV["/channels-config"]} sx={{ width: 20, height: 20 }} />}
+        title={t("chat.title")}
+        subtitle={activeConversation?.title}
+        headerRight={newSessionBtn}
+        defaultWidth="min(980px, calc(100% - 48px))"
+        defaultHeight="min(680px, calc(100% - 40px))"
+      >
+        {chatBody}
+      </OsAppWindow>
+    );
+  }
+
+  return (
+    <OsWindowDialog
+      open={open}
+      onClose={() => {
+        if (!shouldCloseChatDialog("explicit")) return;
+        handleClose();
+      }}
+      onModalClose={handleModalClose}
+      onMinimize={onMinimize}
+      minimizeLabel={t("chat.minimize")}
+      fullScreen={fullScreen}
+      onToggleFullScreen={() => setFullScreen((value) => !value)}
+      fullScreenLabel={fullScreen ? t("chat.exitFullScreen") : t("chat.fullScreen")}
+      closeLabel={t("chat.close")}
+      maxWidth={false}
+      fullWidth={false}
+      titleId={CHAT_DIALOG_TITLE_ID}
+      icon={<Os3dIcon src={OS_ICON_NAV["/channels-config"]} sx={{ width: 20, height: 20 }} />}
+      title={t("chat.title")}
+      subtitle={activeConversation?.title}
+      headerRight={newSessionBtn}
+      paperSx={{
+        width: fullScreen ? "100vw" : "min(1040px, calc(100vw - 28px))",
+        height: fullScreen ? "100vh" : "min(700px, calc(100vh - 96px))",
+        maxWidth: "100vw",
+        maxHeight: "100vh",
+        m: fullScreen ? 0 : 2,
+      }}
+    >
+      {chatBody}
+    </OsWindowDialog>
   );
 }

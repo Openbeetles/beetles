@@ -9,10 +9,6 @@ import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
 import Button from "@mui/material/Button";
 import Chip from "@mui/material/Chip";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
 import IconButton from "@mui/material/IconButton";
 import List from "@mui/material/List";
 import ListItem from "@mui/material/ListItem";
@@ -21,6 +17,7 @@ import Switch from "@mui/material/Switch";
 import Typography from "@mui/material/Typography";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { ChatMarkdownMessage } from "../components/ChatMarkdownMessage";
+import { OsWindowDialog } from "../components/OsWindowDialog";
 import {
   InlineAlert,
   PanelStateBlock,
@@ -502,19 +499,33 @@ export function SkillsPage() {
         )}
       </SettingsSection>
 
-      <Dialog open={!!contentName} onClose={closeContent} fullWidth maxWidth="md" scroll="paper">
-        <DialogTitle>{contentName}</DialogTitle>
-        <DialogContent dividers>
-          {contentLoading ? (
-            <CircularProgress size={32} />
-          ) : (
-            <ChatMarkdownMessage markdown={skillContent} />
-          )}
-        </DialogContent>
-        <DialogActions sx={DIALOG_FOOTER_GUTTER_WIDE_SX}>
-          <Button onClick={closeContent}>{t("settings.close")}</Button>
-        </DialogActions>
-      </Dialog>
+      <OsWindowDialog
+        open={!!contentName}
+        onClose={closeContent}
+        maxWidth="md"
+        fullWidth
+        icon={<Os3dIcon src={OS_ICON_NAV["/skills"]} sx={{ width: 20, height: 20 }} />}
+        title={contentName ? humanizeSkillName(contentName) : ""}
+        subtitle={contentName ?? undefined}
+        closeLabel={t("settings.close")}
+        paperSx={{ maxHeight: "min(86vh, 800px)" }}
+        bodySx={{ overflowY: "auto", px: { xs: 2.5, sm: 3.5 }, py: 2.5 }}
+        footer={
+          <Box sx={{ ...DIALOG_FOOTER_GUTTER_WIDE_SX, display: "flex", justifyContent: "flex-end", borderTop: "1px solid color-mix(in srgb, var(--border) 50%, transparent)", bgcolor: "color-mix(in srgb, var(--surface) 40%, transparent)" }}>
+            <Button variant="outlined" onClick={closeContent}>
+              {t("settings.close")}
+            </Button>
+          </Box>
+        }
+      >
+        {contentLoading ? (
+          <Box sx={{ py: 6, display: "flex", justifyContent: "center" }}>
+            <CircularProgress size={30} />
+          </Box>
+        ) : (
+          <ChatMarkdownMessage markdown={skillContent} />
+        )}
+      </OsWindowDialog>
     </Box>
   );
 }

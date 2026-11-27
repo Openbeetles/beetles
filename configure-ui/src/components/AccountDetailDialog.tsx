@@ -2,13 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogContent from "@mui/material/DialogContent";
-import DialogTitle from "@mui/material/DialogTitle";
-import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
-import CloseRounded from "@mui/icons-material/CloseRounded";
+import { OsWindowDialog } from "./OsWindowDialog";
 import {
   InlineAlert,
   FormCard,
@@ -375,74 +371,20 @@ export function AccountDetailDialog({
 
   return (
     <>
-      <Dialog
+      <OsWindowDialog
         open={dialogVisible}
         onClose={onClose}
         maxWidth="md"
         fullWidth
-        scroll="paper"
-        aria-labelledby={titleId}
-        slotProps={{
-          paper: {
-            sx: {
-              maxHeight: "min(92vh, 900px)",
-              display: "flex",
-              flexDirection: "column",
-            },
-          },
-        }}
+        titleId={titleId}
+        icon={<Os3dIcon src={OS_ICON_NAV["/accounts"]} sx={{ width: 20, height: 20 }} />}
+        title={mode === "create" ? t("accounts.addTitle") : t("accounts.detailTitle")}
+        subtitle={mode === "create" ? t("accounts.addSubtitle") : titleLabel}
+        closeLabel={t("accounts.closeDetail")}
+        paperSx={{ maxHeight: "min(90vh, 880px)" }}
+        bodySx={{ px: { xs: 2, sm: 3 }, pt: 2, pb: mode === "create" ? 2 : 0 }}
+        footer={mode === "detail" ? detailFooter : null}
       >
-        <DialogTitle
-          id={titleId}
-          component="div"
-          sx={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 1,
-            pr: 1,
-            flexShrink: 0,
-          }}
-        >
-          <Box sx={{ minWidth: 0 }}>
-            <Typography variant="h6" component="span" fontWeight={700}>
-              {mode === "create" ? t("accounts.addTitle") : t("accounts.detailTitle")}
-            </Typography>
-            <Typography
-              variant="body2"
-              color="text.secondary"
-              sx={{
-                mt: 0.25,
-                ...(mode === "create"
-                  ? {}
-                  : { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }),
-              }}
-              title={
-                mode === "create" ? t("accounts.addSubtitle") : titleLabel
-              }
-            >
-              {mode === "create" ? t("accounts.addSubtitle") : titleLabel}
-            </Typography>
-          </Box>
-          <IconButton
-            aria-label={t("accounts.closeDetail")}
-            onClick={onClose}
-            size="small"
-            sx={{ flexShrink: 0 }}
-          >
-            <CloseRounded />
-          </IconButton>
-        </DialogTitle>
-        <DialogContent
-          sx={{
-            flex: "1 1 auto",
-            minHeight: 0,
-            pt: 2,
-            overflow: "hidden",
-            display: "flex",
-            flexDirection: "column",
-          }}
-        >
           {mode === "create" ? (
             <Box
               sx={{
@@ -564,19 +506,20 @@ export function AccountDetailDialog({
                             </Stack>
                           ))}
                           <Button
-                            variant="text"
+                            variant="outlined"
                             size="small"
                             disabled={!canAccessProtectedApis || probeBusy}
                             onClick={() => void handleProbe()}
                             sx={{
-                              minWidth: 0,
-                              px: 1,
-                              fontWeight: 700,
-                              color: "text.secondary",
+                              minHeight: 30,
+                              px: 1.25,
+                              fontSize: "0.78rem",
+                              fontWeight: 600,
+                              borderColor: "var(--border)",
+                              color: "var(--text-primary)",
                               "&:hover": {
-                                bgcolor:
-                                  "color-mix(in srgb, var(--primary) 7%, transparent)",
-                                color: "primary.main",
+                                borderColor: "var(--primary)",
+                                bgcolor: "color-mix(in srgb, var(--primary) 8%, transparent)",
                               },
                             }}
                           >
@@ -633,11 +576,9 @@ export function AccountDetailDialog({
                 </Stack>
               )}
               </Stack>
-              {detailFooter}
             </Stack>
           )}
-        </DialogContent>
-      </Dialog>
+      </OsWindowDialog>
 
       <ConfirmDialog
         open={deleteOpen}

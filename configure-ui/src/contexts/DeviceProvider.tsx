@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getPairingCode } from '../api/endpoints/pairingCode'
+import { getSystem } from '../api/endpoints/config'
 import {
   buildProtectedApiSessionKey,
   clearCsrfToken,
@@ -124,6 +125,12 @@ export function DeviceProvider({ children }: { children: React.ReactNode }) {
         devicePairing: res.data.code_set ? 'initialized' : 'uninitialized',
       })
       updateRestartState('reachable')
+      if (decision.shouldPrimeCsrf && res.data.code_set) {
+        const storedCode = (getStoredPairingCode() ?? '').trim()
+        if (storedCode) {
+          void getSystem(url, storedCode)
+        }
+      }
     } else {
       const decision = nextPairingPollMetaOnFailure(meta)
       pollMetaRef.current = decision.meta

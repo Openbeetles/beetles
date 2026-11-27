@@ -93,6 +93,19 @@ The `pretauri` hook runs the sync automatically before `npm run tauri ...`.
 - **Chrome seams**: only one layer should define the top/content seam. If the titlebar already owns the divider, the main surface must not add a second inset lip, or it reads as a blurry spacer band.
 - **No shell spacer bands**: do not insert fixed-height empty boxes between titlebar/banner, main surface, and taskbar just to manufacture “breathing room”. Vertical breathing belongs to page scroll canvases, otherwise the shell itself creates permanent blank bands at the top and bottom of every page.
 
+## Shell Preferences & OS Chrome Contracts
+
+- **Preference Store**: persisted under `beetle-os.shell.preferences.v1` (with automatic one-time migration read from legacy `ai-job-market.app.preferences.v1`) in `src/contexts/appPreferencesProvider.tsx`.
+  - Appearance & OS Preset: `osPreset` (`beetle | windows | macos | ubuntu` via `OsPresetCards.tsx`, coordinating window controls, top bar vs Windows bottom-right tray `WindowsTaskbarTray.tsx`, Ubuntu centered clock + left rail, dock geometry, and ambient wallpaper), `themeSetting` (`light | dark | system` via `prefers-color-scheme`), `themeBrand` (`logo | blue | teal | firmware`).
+  - Dock & Tray: `dockPosition` (`bottom | left | right`), `dockMode` (`floating | docked`), `dockSize` (`compact | standard | large`), `dockAutoHide`, `dockMagnification`.
+  - Desktop Space: `desktopShowWidgets`, `desktopShowSpotlight` (controlling `QuartzClockWidget.tsx` + `DesktopWidgets.tsx` hardware vitals ring and `DesktopSpotlightBar.tsx` `⌘K` command bar, alongside `DesktopContextMenu.tsx` on bare desktop right-click).
+  - Menu Bar: `statusBarShowTelemetry`, `statusBarShowSeconds`.
+- **Windowed Desktop Architecture (`src/desktop/*`)**:
+  - `DesktopWindowManager.tsx` manages 5 independent draggable/minimizable/maximizable OS windows (`settings`, `monitor`, `extensions`, `chat`, `flasher`) over a persistent wallpaper + `DesktopWidgets.tsx` canvas, preserving URL deep-links, `UnsavedContext` guards, and minimized window state; `useOsWindowMotion.ts` + `osWindowAnimations.css` drive Dock-targeted bidirectional animations per `osPreset` (macOS Genie funnel, Beetle Genie-spring, Windows 11 Fluent snap, Ubuntu GNOME lateral Dash zoom).
+  - `SystemSettingsWindow.tsx` unifies device/network/agent/hardware config and Appearance/Dock preferences inside one macOS-style split vibrancy window (`--window-sidebar-glass` + borderless `--window-group-surface` modules), replacing legacy drawer/page-switch chrome.
+- **Top System Menu & Status Bar (`TopBar.tsx`)**: 34px native-proportioned menu bar displaying the focused window title, aligned 13px system menu, foreground-only lightweight status items (`/api/health` + `/api/resource` every 20s when visible and ready), and 24h clock.
+- **Zero-Clip 3-Way OS Dock (`Taskbar.tsx`)**: hosts the 4 primary window apps (`monitor`, `settings`, `extensions`, `chat`) with open/focused indicator dots (keeping `flasher` out of primary Dock slots as a secondary system-menu/connection utility), supporting bottom/left/right placement in floating glass-shelf (`--dock-glass`) or edge-docked modes while keeping `overflow: visible` on both axes so hover magnification never clips.
+
 ## CI / Release
 
 - CI workflow: `.github/workflows/configure-ui-desktop.yml`
