@@ -52,6 +52,7 @@ getrandom = "0.2"
 indexmap = "2.0"
 base64 = "0.22"
 urlencoding = "2.1"
+edge-harness = { git = "https://gitee.com/sliver-ring_admin/edge-harness.git", branch = "main" }
 
 [target.'cfg(any(target_arch = "xtensa", target_arch = "riscv32"))'.dependencies]
 embedded-svc = "0.29"
@@ -62,8 +63,8 @@ esp-idf-svc = "0.52.1"
 [target.'cfg(not(any(target_arch = "xtensa", target_arch = "riscv32")))'.dependencies]
 libc = "0.2"
 env_logger = "0.11"
-pdf-extract = "0.10"
-mlua = { version = "0.10", features = ["lua54", "vendored", "serialize"] }
+pdf-extract = "0.12"
+mlua = { version = "0.12", features = ["lua54", "vendored", "serde"] }
 tokio = { version = "1", default-features = false, features = [
     "rt",
     "macros",
@@ -82,7 +83,7 @@ ureq = { version = "2.12", default-features = false, features = [
     "socks-proxy",
 ] }
 # Linux WSS（飞书/QQ 长连接）：同步客户端，rustls + webpki 根；禁止 default-features 以免拉 tokio。
-tungstenite = { version = "0.24", default-features = false, features = [
+tungstenite = { version = "0.30", default-features = false, features = [
     "handshake",
     "rustls-tls-webpki-roots",
 ] }
@@ -104,7 +105,7 @@ quick-xml = "0.38"
 # Linux embedded WiFi：rtnetlink 控制面（仅 target_os=linux 编译进图）
 [target.'cfg(target_os = "linux")'.dependencies]
 rtnetlink = "0.20"
-rusqlite = { version = "0.37", features = ["bundled"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
 alsa = "0.9"
 udev = "0.9"
 gpio-cdev = "0.6"

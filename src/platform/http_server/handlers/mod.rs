@@ -210,6 +210,7 @@ pub mod csrf_token;
 pub mod diagnose;
 pub mod hardware_discovery;
 pub mod health;
+pub mod mcp;
 pub mod memory;
 pub mod memory_maintenance;
 pub mod metrics;

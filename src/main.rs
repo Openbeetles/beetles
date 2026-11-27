@@ -2804,6 +2804,54 @@ fn handle_status_command(platform: &Arc<dyn Platform>, json: bool, chat_id: Opti
 }
 
 #[cfg(not(any(target_arch = "xtensa", target_arch = "riscv32")))]
+fn handle_mcp_serve_command(platform: &Arc<dyn Platform>) {
+    use std::io::{BufRead, Write};
+
+    let config = Arc::new(beetle::bootstrap::load_config(platform));
+    let runtime = beetle::RuntimeServices::from_platform(Arc::clone(platform));
+    app_runtime_support::ensure_storage_ready(runtime.memory_store.as_ref());
+    if let Some(ref bus_cfg) = config.i2c_bus {
+        let _ = platform.init_i2c(bus_cfg);
+    }
+    let (registry, _) = beetle::build_default_registry(&config, &runtime);
+    let locale = beetle::i18n::locale_from_store(runtime.config_store.as_ref());
+    let mut tool_ctx =
+        beetle::agent::harness::LazyPlatformToolContext::new(platform.as_ref(), &config, locale);
+    let policy = beetle::tools::ToolPolicyContext::new(beetle::bus::IngressKind::User, "mcp_stdio");
+    let node_name = format!(
+        "beetle-{}",
+        beetle::platform::runtime_board::resolved_board_id()
+    );
+
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out_lock = stdout.lock();
+    for line_res in stdin.lock().lines() {
+        let Ok(line) = line_res else {
+            break;
+        };
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let resp = beetle::agent::harness::BeetleMcpNode::handle_governed_frame(
+            &node_name,
+            &registry,
+            &policy,
+            &mut tool_ctx,
+            trimmed.as_bytes(),
+        );
+        if !resp.is_empty()
+            && (out_lock.write_all(&resp).is_err()
+                || out_lock.write_all(b"\n").is_err()
+                || out_lock.flush().is_err())
+        {
+            break;
+        }
+    }
+}
+
+#[cfg(not(any(target_arch = "xtensa", target_arch = "riscv32")))]
 fn handle_doctor_command(platform: &Arc<dyn Platform>) {
     println!("Running beetle diagnostics...\n");
 
@@ -3172,6 +3220,9 @@ fn main() {
         }
         Commands::Doctor => {
             handle_doctor_command(&platform);
+        }
+        Commands::McpServe => {
+            handle_mcp_serve_command(&platform);
         }
         Commands::Release { action } => match action {
             ReleaseAction::Status { json } => handle_release_status_command(&platform, json),

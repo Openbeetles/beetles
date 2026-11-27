@@ -1075,6 +1075,14 @@ Success response: `200 application/json`
 ]
 ```
 
+**POST /api/mcp**
+
+Purpose: discover and invoke policy-authorized device tools over standard MCP (Model Context Protocol) JSON-RPC 2.0 frames (`initialize`, `ping`, `tools/list`, `tools/call`). On Linux hosts, you can also run `beetle mcp-serve` to expose the same governed MCP server over `stdio`.
+
+Auth: `Pairing code` (`X-Pairing-Code` header or `?code=` query parameter)
+
+Embedded ESP note: on ESP devices, open a temporary operator session via `POST /api/operator/window` before calling `/api/mcp`; requests are rejected while realtime voice exclusive mode is active.
+
 **GET /api/skills**
 
 Purpose: list built-in static skills, or read their embedded content. Runtime learned skills and capability atoms are not listed here.

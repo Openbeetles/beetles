@@ -401,6 +401,7 @@ pub(crate) enum RouteHandler {
     SystemInfoGet,
     ChannelConnectivityGet,
     ToolsGet,
+    McpPost,
     SessionsGet,
     SessionsPost,
     SessionsDelete,
@@ -864,6 +865,7 @@ pub(crate) const ROUTE_DIAGNOSE: &str = "/api/diagnose";
 pub(crate) const ROUTE_SYSTEM_INFO: &str = "/api/system_info";
 pub(crate) const ROUTE_CHANNEL_CONNECTIVITY: &str = "/api/channel_connectivity";
 pub(crate) const ROUTE_TOOLS: &str = "/api/tools";
+pub(crate) const ROUTE_MCP: &str = "/api/mcp";
 pub(crate) const ROUTE_SESSIONS: &str = "/api/sessions";
 pub(crate) const ROUTE_MEMORY_STATUS: &str = "/api/memory/status";
 pub(crate) const ROUTE_MEMORY_MAINTENANCE: &str = "/api/memory/maintenance";
@@ -1182,6 +1184,15 @@ pub(crate) const MEMORY_AND_SKILL_ROUTE_SPECS: &[HttpRouteSpec] = &[
     )
     .with_handler(RouteHandler::ToolsGet),
     HttpRouteSpec::immediate(ROUTE_TOOLS, RouteMethod::Options, RouteBodyMode::None),
+    HttpRouteSpec::slow_diagnostic_operator(
+        ROUTE_MCP,
+        RouteMethod::Post,
+        RouteBodyMode::Utf8(crate::platform::http_server::common::POST_BODY_MAX_LEN),
+        OperatorRouteAccess::Windowed,
+    )
+    .with_voice_exclusive_reject()
+    .with_handler(RouteHandler::McpPost),
+    HttpRouteSpec::immediate(ROUTE_MCP, RouteMethod::Options, RouteBodyMode::None),
     #[cfg(any(target_arch = "xtensa", target_arch = "riscv32", test))]
     HttpRouteSpec::chat_history_operator(
         ROUTE_SESSIONS,

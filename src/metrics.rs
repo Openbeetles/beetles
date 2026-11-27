@@ -118,6 +118,16 @@ static STREAM_HTTP_CREATES: AtomicU32 = AtomicU32::new(0);
 static STREAM_HTTP_RESETS: AtomicU32 = AtomicU32::new(0);
 static STREAM_HTTP_INVALIDATES: AtomicU32 = AtomicU32::new(0);
 
+/// `edge-harness` 微内核运行态账本：抢占、检查点恢复、物理总线本地重试、Ring-0 拦截、内存水位与黑匣子帧数。
+static HARNESS_PREEMPTIONS_TOTAL: AtomicU32 = AtomicU32::new(0);
+static HARNESS_CHECKPOINTS_RESUMED_TOTAL: AtomicU32 = AtomicU32::new(0);
+static HARNESS_LOCAL_RETRIES_TOTAL: AtomicU32 = AtomicU32::new(0);
+static HARNESS_SAFETY_DENIALS_TOTAL: AtomicU32 = AtomicU32::new(0);
+static HARNESS_CONTEXT_COMPACTIONS_TOTAL: AtomicU32 = AtomicU32::new(0);
+static HARNESS_FOOTPRINT_LAST_BYTES: AtomicU32 = AtomicU32::new(0);
+static HARNESS_FOOTPRINT_MAX_BYTES: AtomicU32 = AtomicU32::new(0);
+static HARNESS_BLACKBOX_EVENTS_LAST: AtomicU32 = AtomicU32::new(0);
+
 /// Linux 嵌入式 WiFi：wpa 守护恢复、AP 栈重启计数；失败 stage 摘要（脱敏，固定长度）。
 static WIFI_RECONNECT_TOTAL: AtomicU32 = AtomicU32::new(0);
 static WIFI_AP_RESTART_TOTAL: AtomicU32 = AtomicU32::new(0);
@@ -735,6 +745,55 @@ pub fn record_stream_http_invalidate() {
     STREAM_HTTP_INVALIDATES.fetch_add(1, Ordering::Relaxed);
 }
 
+/// 记录单轮 `edge-harness` 微内核遥测账本（无锁原子更新，供 `/api/health`、`/api/metrics` 与心跳基线直接读取）。
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HarnessTurnTelemetry {
+    pub preempted: bool,
+    pub resumed_checkpoint: bool,
+    pub local_retries_executed: u16,
+    pub safety_denials: u16,
+    pub context_compactions: u8,
+    pub footprint_bytes: usize,
+    pub blackbox_events: usize,
+}
+
+pub fn record_harness_turn_telemetry(t: HarnessTurnTelemetry) {
+    if t.preempted {
+        HARNESS_PREEMPTIONS_TOTAL.fetch_add(1, Ordering::Relaxed);
+    }
+    if t.resumed_checkpoint {
+        HARNESS_CHECKPOINTS_RESUMED_TOTAL.fetch_add(1, Ordering::Relaxed);
+    }
+    if t.local_retries_executed > 0 {
+        HARNESS_LOCAL_RETRIES_TOTAL.fetch_add(t.local_retries_executed as u32, Ordering::Relaxed);
+    }
+    if t.safety_denials > 0 {
+        HARNESS_SAFETY_DENIALS_TOTAL.fetch_add(t.safety_denials as u32, Ordering::Relaxed);
+    }
+    if t.context_compactions > 0 {
+        HARNESS_CONTEXT_COMPACTIONS_TOTAL
+            .fetch_add(t.context_compactions as u32, Ordering::Relaxed);
+    }
+    let fp = t.footprint_bytes.min(u32::MAX as usize) as u32;
+    HARNESS_FOOTPRINT_LAST_BYTES.store(fp, Ordering::Relaxed);
+    let mut observed = HARNESS_FOOTPRINT_MAX_BYTES.load(Ordering::Relaxed);
+    while fp > observed {
+        match HARNESS_FOOTPRINT_MAX_BYTES.compare_exchange_weak(
+            observed,
+            fp,
+            Ordering::Relaxed,
+            Ordering::Relaxed,
+        ) {
+            Ok(_) => break,
+            Err(next) => observed = next,
+        }
+    }
+    HARNESS_BLACKBOX_EVENTS_LAST.store(
+        t.blackbox_events.min(u32::MAX as usize) as u32,
+        Ordering::Relaxed,
+    );
+}
+
 /// 快照：用于 health API 与结构化基线日志（无敏感信息）。内部用 u32 存储，以 u64 暴露。
 pub fn snapshot() -> MetricsSnapshot {
     let user_messages_in = USER_MESSAGES_IN.load(Ordering::Relaxed) as u64;
@@ -854,6 +913,16 @@ pub fn snapshot() -> MetricsSnapshot {
         stream_http_creates: STREAM_HTTP_CREATES.load(Ordering::Relaxed) as u64,
         stream_http_resets: STREAM_HTTP_RESETS.load(Ordering::Relaxed) as u64,
         stream_http_invalidates: STREAM_HTTP_INVALIDATES.load(Ordering::Relaxed) as u64,
+        harness_preemptions_total: HARNESS_PREEMPTIONS_TOTAL.load(Ordering::Relaxed) as u64,
+        harness_checkpoints_resumed_total: HARNESS_CHECKPOINTS_RESUMED_TOTAL.load(Ordering::Relaxed)
+            as u64,
+        harness_local_retries_total: HARNESS_LOCAL_RETRIES_TOTAL.load(Ordering::Relaxed) as u64,
+        harness_safety_denials_total: HARNESS_SAFETY_DENIALS_TOTAL.load(Ordering::Relaxed) as u64,
+        harness_context_compactions_total: HARNESS_CONTEXT_COMPACTIONS_TOTAL.load(Ordering::Relaxed)
+            as u64,
+        harness_footprint_last_bytes: HARNESS_FOOTPRINT_LAST_BYTES.load(Ordering::Relaxed) as u64,
+        harness_footprint_max_bytes: HARNESS_FOOTPRINT_MAX_BYTES.load(Ordering::Relaxed) as u64,
+        harness_blackbox_events_last: HARNESS_BLACKBOX_EVENTS_LAST.load(Ordering::Relaxed) as u64,
     }
 }
 
@@ -1247,17 +1316,26 @@ pub struct MetricsSnapshot {
     pub stream_http_creates: u64,
     pub stream_http_resets: u64,
     pub stream_http_invalidates: u64,
+    /// `edge-harness` 微内核运行态账本。
+    pub harness_preemptions_total: u64,
+    pub harness_checkpoints_resumed_total: u64,
+    pub harness_local_retries_total: u64,
+    pub harness_safety_denials_total: u64,
+    pub harness_context_compactions_total: u64,
+    pub harness_footprint_last_bytes: u64,
+    pub harness_footprint_max_bytes: u64,
+    pub harness_blackbox_events_last: u64,
 }
 
 impl MetricsSnapshot {
     /// 结构化单行日志，便于基线对比（key=value，无敏感信息）。
     pub fn to_baseline_log_line(&self) -> String {
         use std::fmt::Write;
-        // Pre-allocate: typical line ~320 bytes (incl. WiFi counters).
-        let mut buf = String::with_capacity(384);
+        // Pre-allocate: typical line ~420 bytes (incl. WiFi & harness counters).
+        let mut buf = String::with_capacity(480);
         let _ = write!(
             buf,
-            "metrics msg_in={} user_msg_in={} msg_out={} agent_msg_in={} sys_msg_in={} llm_calls={} llm_err={} llm_last_ms={} llm_req_body_last_b={} llm_req_body_max_b={} request_semantics_ms={} tool_exec_ms={} mental_privacy_review_ms={} ttft_last_ms={} e2e_last_ms={} post_reply_last_ms={} user_q_wait_ms={} sys_q_wait_ms={} cron_e2e_ms={} react_rounds_last={} tool_calls_last={} tool_calls={} tool_err={} tool_protocol_forced={} tool_protocol_violation={} final_answer_calls={} dispatch_ok={} dispatch_fail={} outbound_enq_fail={} inbound_q_full={} inbound_defer={} inbound_drop={} event_ingress_enqueued_total={} event_ingress_rejected_total={} event_ingress_purged_total={} event_ingress_cancelled_total={} event_ingress_stale_drop_total={} spawn_fail={} http_route_reject={} final_drift_total={} empty_final_blocked_total={} internal_error_copy_suppressed_total={} channel_http_ok={} channel_http_fail={} http_permit_wait_ms={} http_route_queue_wait_ms={} http_route_handler_ms={} http_route_timeout_total={} voice_in_last_ms={} voice_out_last_ms={} voice_in_fail={} voice_out_fail={} voice_interrupt={} voice_interrupt_missed={} voice_no_speech_to={} voice_resp_wait_to={} voice_playback_to={} voice_rt_handoff_ms={} voice_rt_local_commit={} voice_rt_server_speech={} voice_rt_turn_completed={} voice_rt_no_speech_reason={} wake_trigger={} storage_ops={} storage_contention={} storage_wait_last_us={} storage_hold_last_us={} storage_hold_last_stage={} err_chat={} err_ctx={} err_tool={} err_llm_req={} err_llm_parse={} err_dispatch={} err_session={} err_tls_admission={} err_other={} last_active_epoch={} wifi_reconn={} wifi_ap_restart={} wifi_last_fail_stage={} shttp_reuse={} shttp_create={} shttp_reset={} shttp_invalidate={}",
+            "metrics msg_in={} user_msg_in={} msg_out={} agent_msg_in={} sys_msg_in={} llm_calls={} llm_err={} llm_last_ms={} llm_req_body_last_b={} llm_req_body_max_b={} request_semantics_ms={} tool_exec_ms={} mental_privacy_review_ms={} ttft_last_ms={} e2e_last_ms={} post_reply_last_ms={} user_q_wait_ms={} sys_q_wait_ms={} cron_e2e_ms={} react_rounds_last={} tool_calls_last={} tool_calls={} tool_err={} tool_protocol_forced={} tool_protocol_violation={} final_answer_calls={} dispatch_ok={} dispatch_fail={} outbound_enq_fail={} inbound_q_full={} inbound_defer={} inbound_drop={} event_ingress_enqueued_total={} event_ingress_rejected_total={} event_ingress_purged_total={} event_ingress_cancelled_total={} event_ingress_stale_drop_total={} spawn_fail={} http_route_reject={} final_drift_total={} empty_final_blocked_total={} internal_error_copy_suppressed_total={} channel_http_ok={} channel_http_fail={} http_permit_wait_ms={} http_route_queue_wait_ms={} http_route_handler_ms={} http_route_timeout_total={} voice_in_last_ms={} voice_out_last_ms={} voice_in_fail={} voice_out_fail={} voice_interrupt={} voice_interrupt_missed={} voice_no_speech_to={} voice_resp_wait_to={} voice_playback_to={} voice_rt_handoff_ms={} voice_rt_local_commit={} voice_rt_server_speech={} voice_rt_turn_completed={} voice_rt_no_speech_reason={} wake_trigger={} storage_ops={} storage_contention={} storage_wait_last_us={} storage_hold_last_us={} storage_hold_last_stage={} err_chat={} err_ctx={} err_tool={} err_llm_req={} err_llm_parse={} err_dispatch={} err_session={} err_tls_admission={} err_other={} last_active_epoch={} wifi_reconn={} wifi_ap_restart={} wifi_last_fail_stage={} shttp_reuse={} shttp_create={} shttp_reset={} shttp_invalidate={} harness_preempt={} harness_resume={} harness_local_retry={} harness_safety_deny={} harness_compact={} harness_fp_last_b={} harness_fp_max_b={} harness_tape_last={}",
             self.messages_in,
             self.user_messages_in,
             self.messages_out,
@@ -1343,6 +1421,14 @@ impl MetricsSnapshot {
             self.stream_http_creates,
             self.stream_http_resets,
             self.stream_http_invalidates,
+            self.harness_preemptions_total,
+            self.harness_checkpoints_resumed_total,
+            self.harness_local_retries_total,
+            self.harness_safety_denials_total,
+            self.harness_context_compactions_total,
+            self.harness_footprint_last_bytes,
+            self.harness_footprint_max_bytes,
+            self.harness_blackbox_events_last,
         );
         buf
     }

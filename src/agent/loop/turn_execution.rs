@@ -477,7 +477,7 @@ pub(super) fn execute_turn_boxed(
         subject_state,
         soul_feedback_projection,
         system,
-        mut messages,
+        messages,
         mut system_scratch,
         deliberation_gate,
         interactive_fast_path,
@@ -609,280 +609,40 @@ pub(super) fn execute_turn_boxed(
         let (outcome, telemetry) = task_execution_outcome;
         return Ok(Box::new(ExecutedTurn { outcome, telemetry }));
     }
-    let initial_msg_count = messages.len();
-    tool_call_repeat.clear();
-    let mut final_content = String::with_capacity(4096);
-    let mut memory_grounding: Option<String> = None;
-    let mut tool_result_user_content = String::with_capacity(1024);
-    let mut round_evidence_lines = Vec::with_capacity(MAX_TOOL_EVIDENCE_ITEMS);
-    let mut successful_tool_names = std::collections::BTreeSet::new();
-    let mut any_tool_round_executed = false;
-    let mut any_tool_used = false;
-    let mut tool_round_completion = ToolRoundCompletionTelemetry::default();
-    let mut artifact_bundle = None;
-    let mut external_content_used = false;
-    let mut effective_reply_surface = reply_surface;
-    let mut last_llm_stop_reason = StopReason::Other;
-    let mut last_llm_tool_call_count = 0usize;
-    let mut last_llm_content_len = 0usize;
-    for round in 0..MAX_REACT_ROUNDS {
-        latency.react_rounds = round as u32 + 1;
-        if round > 0 {
-            match crate::orchestrator::refresh_heap_if_stale() {
-                crate::orchestrator::PressureLevel::Normal => {}
-                crate::orchestrator::PressureLevel::Cautious
-                | crate::orchestrator::PressureLevel::Critical => {
-                    match crate::orchestrator::can_call_llm_for_channel_pub(&msg.channel) {
-                        LlmDecision::Proceed => {}
-                        LlmDecision::RetryLater { .. } | LlmDecision::Degrade { .. } => {
-                            if final_content.is_empty() {
-                                final_content = tr(UiMessage::LowMemoryUserDefer, loc);
-                            } else {
-                                final_content.push_str("\n\n");
-                                final_content.push_str(&tr(UiMessage::StreamLowMemoryOmitted, loc));
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        if round >= 2 {
-            compact_early_tool_rounds(&mut messages, initial_msg_count);
-        }
-        delivery.emit_fact(crate::agent::TurnVisibilityFact::Reasoning {
-            round: round as u32 + 1,
-        });
-        let t0 = metrics::record_llm_call_start();
-        let llm_round_start = Instant::now();
-        let mut first_token_marked = latency.ttft_ms.is_some();
-        let round_tools = request_plan.request_tools();
-        let progress_base = worker_start;
-        let mut progress_cb = |delta: &str, accumulated: &str| {
-            crate::platform::task_wdt::feed_current_task();
-            if msg.channel.as_ref() == crate::chat_stream::CHANNEL_CONFIGURE_UI_CHAT {
-                if let Some(stream_id) = msg.req_id.as_deref() {
-                    config
-                        .chat_streams
-                        .emit_delta(stream_id, delta, accumulated);
-                }
-            }
-            if !first_token_marked && !accumulated.is_empty() {
-                latency.ttft_ms = Some(progress_base.elapsed().as_millis());
-                first_token_marked = true;
-            }
-        };
-        let tool_choice = request_plan.tool_choice(round, any_tool_used);
-        super::log_user_turn_memory_checkpoint("agent_llm_before_request", msg);
-        log::info!(
-            "[agent] llm_turn event=start req_id={} channel={} chat_id={} round={}",
-            req_id,
-            msg.channel,
-            msg.chat_id,
-            round
-        );
-        let response = worker_llm.chat_with_progress(
-            &mut tool_ctx,
-            &system,
-            &messages,
-            round_tools,
-            tool_choice,
-            &mut progress_cb,
-        );
-        super::log_user_turn_memory_checkpoint("agent_llm_after_response", msg);
-        let response = match response {
-            Ok(r) => {
-                metrics::record_llm_call_end(t0);
-                latency.llm_round_total_ms = latency
-                    .llm_round_total_ms
-                    .saturating_add(llm_round_start.elapsed().as_millis());
-                r
-            }
-            Err(e) => {
-                metrics::record_llm_call_end(t0);
-                metrics::record_llm_error();
-                metrics::record_error_by_stage("agent_chat");
-                return Err(e.with_stage("agent_chat"));
-            }
-        };
-        let response = request_plan.recover_response(response);
-        crate::platform::task_wdt::feed_current_task();
-
-        let tc_count = response.tool_calls.as_ref().map_or(0, |v| v.len());
-        last_llm_stop_reason = response.stop_reason.clone();
-        last_llm_tool_call_count = tc_count;
-        last_llm_content_len = response.content.len();
-        if log::log_enabled!(log::Level::Debug) {
-            log::debug!(
-                "[agent] llm round={} stop_reason={:?} tool_calls={} content_len={}",
-                round,
-                response.stop_reason,
-                tc_count,
-                response.content.len()
-            );
-        }
-
-        if response.stop_reason == StopReason::MaxTokens {
-            let mut content = response.content;
-            if !content.is_empty() {
-                content.push_str("\n\n");
-                content.push_str(&tr(UiMessage::ReplyTruncated, loc));
-            }
-            mark_ttft_if_visible(&mut latency, worker_start, &content);
-            final_content = content;
-            break;
-        }
-
-        if response.stop_reason == StopReason::EndTurn {
-            let content = response.content;
-            effective_reply_surface = reply_surface.promote_for_runtime_tools(
-                &successful_tool_names,
-                external_content_used,
-                false,
-                &content,
-            );
-
-            mark_ttft_if_visible(&mut latency, worker_start, &content);
-            final_content = content;
-            break;
-        }
-
-        if response.stop_reason == StopReason::ToolUse {
-            let tool_calls = response.tool_calls.as_deref().unwrap_or(&[]);
-            if tool_calls.is_empty() {
-                mark_ttft_if_visible(&mut latency, worker_start, &response.content);
-                final_content = response.content;
-                break;
-            }
-            any_tool_round_executed = true;
-            if !response.content.trim().is_empty() && response.content.trim() != "[tool_use]" {
-                mark_ttft_if_visible(&mut latency, worker_start, &response.content);
-                delivery.emit_partial(&response.content);
-            }
-            messages.push(Message {
-                role: Cow::Borrowed("assistant"),
-                content: if response.content.is_empty() {
-                    "[tool_use]".to_string()
-                } else {
-                    response.content
-                },
-            });
-            let mut cap =
-                MAX_TOOL_RESULTS_USER_MESSAGE_LEN.min(tool_calls.len().saturating_mul(192));
-            cap = cap.max(TOOL_RESULTS_PREFIX.len());
-            tool_result_user_content.clear();
-            if tool_result_user_content.capacity() < cap {
-                tool_result_user_content.reserve(cap - tool_result_user_content.capacity());
-            }
-            tool_result_user_content.push_str(TOOL_RESULTS_PREFIX);
-            round_evidence_lines.clear();
-            let tool_round_output = execute_tool_use_round(
-                tool_calls,
-                &mut delivery,
-                &request_plan,
-                registry,
-                &mut tool_ctx,
-                config,
-                tool_call_repeat,
-                &mut latency,
-                &mut tool_result_user_content,
-                &mut round_evidence_lines,
-            );
-            if tool_round_output.round_tool_success {
-                any_tool_used = true;
-            }
-            tool_round_completion.had_mutating_effects |= tool_round_output.had_mutating_effects;
-            tool_round_completion.had_visible_outbound_side_effects |=
-                tool_round_output.had_visible_outbound_side_effects;
-            if tool_round_completion.blocker.is_none() {
-                tool_round_completion.blocker = tool_round_output.blocker.clone();
-            }
-            if let Some(next_artifact_bundle) = tool_round_output.artifact_bundle {
-                super::merge_reply_artifact_bundle(&mut artifact_bundle, next_artifact_bundle)?;
-            }
-            successful_tool_names.extend(tool_round_output.successful_tool_names);
-            external_content_used |= tool_round_output.used_external_content;
-            if tool_round_output.protocol_repair_exhausted {
-                let reply = tr(UiMessage::OperationFailed, loc);
-                mark_ttft_if_visible(&mut latency, worker_start, &reply);
-                final_content = reply;
-                break;
-            }
-            if let Some(blocker) = tool_round_output.blocker {
-                let reply = render_programmatic_clarification_question(&blocker, loc);
-                mark_ttft_if_visible(&mut latency, worker_start, &reply);
-                final_content = reply;
-                break;
-            }
-            let evidence_block = (!round_evidence_lines.is_empty()).then(|| {
-                render_surface_evidence_block(
-                    effective_reply_surface,
-                    &round_evidence_lines,
-                    tool_round_output.omitted_evidence_count,
-                )
-            });
-            if memory_grounding.is_none() {
-                if runtime_carry.long_term_memory_text.is_none()
-                    && interactive_fast_path
-                    && allow_tool_round_recall_refill
-                    && prompt_memory_system_budget
-                        >= memory_policy(config.runtime.memory_system_kind)
-                            .long_term_recall
-                            .block_min_len
-                {
-                    let recall_recent_count = memory_policy(config.runtime.memory_system_kind)
-                        .long_term_recall
-                        .recent_grounding_message_count;
-                    let recent_start = runtime_carry
-                        .recent_messages
-                        .len()
-                        .saturating_sub(recall_recent_count);
-                    runtime_carry.long_term_memory_text = recall_long_term_memory_block(
-                        config.runtime.long_term_memory_store.as_ref(),
-                        &msg.chat_id,
-                        &msg.content,
-                        runtime_carry.summary_text.as_deref(),
-                        &runtime_carry.recent_messages[recent_start..],
-                        prompt_memory_system_budget,
-                        config.runtime.memory_system_kind.memory_profile(),
-                    );
-                }
-                memory_grounding = build_memory_grounding_text(
-                    runtime_carry.summary_text.as_deref(),
-                    runtime_carry.long_term_memory_text.as_deref(),
-                );
-            }
-            let memory_block = memory_grounding
-                .as_deref()
-                .filter(|_| reply_surface.allows_memory_grounding_block())
-                .map(render_memory_grounding_block);
-            let raw_tool_results = std::mem::take(&mut tool_result_user_content);
-            let (assembled_tool_results, _assembled_truncated) = assemble_tool_round_user_message(
-                raw_tool_results.as_str(),
-                tool_round_output.truncated,
-                evidence_block.as_deref(),
-                memory_block.as_deref(),
-                MAX_TOOL_RESULTS_USER_MESSAGE_LEN,
-            );
-            messages.push(Message {
-                role: Cow::Borrowed("user"),
-                content: assembled_tool_results,
-            });
-            continue;
-        }
-
-        let content = response.content;
-        final_content = content;
-        break;
-    }
-    if any_tool_used {
-        effective_reply_surface = reply_surface.promote_for_runtime_tools(
-            &successful_tool_names,
-            external_content_used,
-            tool_round_completion.blocker.is_some(),
-            final_content.as_str(),
-        );
-    }
+    let harness_out = super::harness_bridge::drive_turn_via_edge_harness(
+        worker_llm,
+        msg,
+        req_id,
+        registry,
+        config,
+        &request_plan,
+        &mut delivery,
+        &mut tool_ctx,
+        tool_call_repeat,
+        &mut latency,
+        &mut runtime_carry,
+        loc,
+        worker_start,
+        interactive_fast_path,
+        allow_tool_round_recall_refill,
+        prompt_memory_system_budget,
+        system_prompt_max,
+        reply_surface,
+        system,
+        messages,
+    )?;
+    let super::harness_bridge::HarnessTurnOutput {
+        final_content,
+        any_tool_round_executed,
+        any_tool_used,
+        tool_round_completion,
+        artifact_bundle,
+        external_content_used,
+        effective_reply_surface,
+        last_llm_stop_reason,
+        last_llm_tool_call_count,
+        last_llm_content_len,
+    } = harness_out;
     if final_content.trim().is_empty()
         && msg.ingress == IngressKind::User
         && msg.channel.as_ref() != CHANNEL_CRON
@@ -950,4 +710,82 @@ pub(super) fn execute_turn_boxed(
             persona_priority_adjudication: persona_priority_adjudication.map(|value| *value),
         },
     }))
+}
+
+pub(super) fn sample_llm_round_for_harness(
+    env: &mut super::harness_bridge::SharedTurnEnv<'_, '_>,
+    system_prompt: &str,
+    round: usize,
+    on_delta: &mut dyn FnMut(&str),
+) -> Result<crate::llm::LlmResponse> {
+    let t0 = metrics::record_llm_call_start();
+    let llm_round_start = Instant::now();
+    let mut first_token_marked = env.latency.ttft_ms.is_some();
+    let round_tools = env.request_plan.request_tools();
+    let progress_base = env.worker_start;
+    let msg = env.msg;
+    let config = env.config;
+    let latency = &mut *env.latency;
+    let mut progress_cb = |delta: &str, accumulated: &str| {
+        crate::platform::task_wdt::feed_current_task();
+        if msg.channel.as_ref() == crate::chat_stream::CHANNEL_CONFIGURE_UI_CHAT {
+            if let Some(stream_id) = msg.req_id.as_deref() {
+                config
+                    .chat_streams
+                    .emit_delta(stream_id, delta, accumulated);
+            }
+        }
+        if !first_token_marked && !accumulated.is_empty() {
+            latency.ttft_ms = Some(progress_base.elapsed().as_millis());
+            first_token_marked = true;
+        }
+        on_delta(delta);
+    };
+    let tool_choice = env.request_plan.tool_choice(round, env.any_tool_used);
+    super::log_user_turn_memory_checkpoint("agent_llm_before_request", msg);
+    log::info!(
+        "[agent] llm_turn event=start req_id={} channel={} chat_id={} round={}",
+        env.req_id,
+        msg.channel,
+        msg.chat_id,
+        round
+    );
+    let response = env.worker_llm.chat_with_progress(
+        env.tool_ctx,
+        system_prompt,
+        &env.llm_messages,
+        round_tools,
+        tool_choice,
+        &mut progress_cb,
+    );
+    super::log_user_turn_memory_checkpoint("agent_llm_after_response", msg);
+    let response = match response {
+        Ok(r) => {
+            metrics::record_llm_call_end(t0);
+            env.latency.llm_round_total_ms = env
+                .latency
+                .llm_round_total_ms
+                .saturating_add(llm_round_start.elapsed().as_millis());
+            r
+        }
+        Err(e) => {
+            metrics::record_llm_call_end(t0);
+            metrics::record_llm_error();
+            metrics::record_error_by_stage("agent_chat");
+            return Err(e);
+        }
+    };
+    let response = env.request_plan.recover_response(response);
+    crate::platform::task_wdt::feed_current_task();
+    if log::log_enabled!(log::Level::Debug) {
+        let tc_count = response.tool_calls.as_ref().map_or(0, |v| v.len());
+        log::debug!(
+            "[agent] llm round={} stop_reason={:?} tool_calls={} content_len={}",
+            round,
+            response.stop_reason,
+            tc_count,
+            response.content.len()
+        );
+    }
+    Ok(response)
 }

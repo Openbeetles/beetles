@@ -202,7 +202,10 @@ fn capability_blocked_tool_execution_result(
 
 #[cold]
 #[inline(never)]
-fn denied_tool_execution_result(tool_name: &str, reason: &str) -> ToolCallExecutionResult {
+pub(super) fn denied_tool_execution_result(
+    tool_name: &str,
+    reason: &str,
+) -> ToolCallExecutionResult {
     let assessment = denied_tool_assessment(reason);
     let blocker = match assessment.kind {
         crate::agent::tool_outcome::ToolFailureKind::Retryable => {
@@ -335,7 +338,7 @@ fn protocol_contract_tool_execution_result(
 }
 
 #[inline(never)]
-fn execute_tool_call(
+pub(super) fn execute_tool_call(
     tc: &crate::llm::ToolCall,
     registry: &crate::tools::ToolRegistry,
     request_plan: &AgentRequestPlan,
@@ -516,137 +519,93 @@ fn execute_tool_call(
 }
 
 #[inline(never)]
-pub(super) fn execute_tool_use_round(
-    tool_calls: &[crate::llm::ToolCall],
-    delivery: &mut DeliverySession,
+pub(super) fn commit_tool_call_into_round(
+    tc: &crate::llm::ToolCall,
+    execution: ToolCallExecutionResult,
+    state: &mut RoundBatchState,
     request_plan: &AgentRequestPlan,
-    registry: &crate::tools::ToolRegistry,
-    tool_ctx: &mut HttpClientToolContext<'_>,
     config: &AgentLoopConfig,
     tool_call_repeat: &mut HashMap<u64, u8>,
-    latency: &mut WorkerLatency,
     tool_result_user_content: &mut String,
     round_evidence_lines: &mut Vec<String>,
-) -> ToolUseRoundExecutionOutput {
-    let mut truncated = false;
-    let mut round_tool_success = false;
-    let mut omitted_evidence_count = 0usize;
-    let mut used_external_content = false;
-    let mut had_mutating_effects = false;
-    let mut had_visible_outbound_side_effects = false;
-    let mut protocol_repair_exhausted = false;
-    let mut artifact_bundle = None;
-    let mut successful_tool_names = Vec::with_capacity(tool_calls.len());
-    let mut blocker = None;
-
-    latency.tool_calls = latency.tool_calls.saturating_add(tool_calls.len() as u32);
-
-    for (i, tc) in tool_calls.iter().enumerate() {
-        delivery.emit_fact(crate::agent::TurnVisibilityFact::RunningTool {
-            tool: tc.name.as_str(),
-            index: i,
-            total: tool_calls.len(),
-        });
-
-        let execution = execute_tool_call(tc, registry, request_plan, delivery, tool_ctx, latency);
-        had_mutating_effects |= execution.had_mutating_effects;
-        had_visible_outbound_side_effects |= execution.had_visible_outbound_side_effects;
-        if let Some(next_artifact_bundle) = execution.current_chat_primary_artifact {
-            if let Err(error) =
-                super::merge_reply_artifact_bundle(&mut artifact_bundle, next_artifact_bundle)
-            {
-                return ToolUseRoundExecutionOutput {
-                    truncated,
-                    round_tool_success,
-                    used_external_content,
-                    had_mutating_effects,
-                    had_visible_outbound_side_effects,
-                    protocol_repair_exhausted,
-                    artifact_bundle,
-                    omitted_evidence_count,
-                    successful_tool_names,
-                    blocker: Some(crate::agent::WorkflowBlocker::runtime_blocked(
-                        error.to_string(),
-                    )),
-                };
-            }
-        }
-        if blocker.is_none() {
-            blocker = execution.blocker.clone();
-        }
-        let result_view = execution.result_owned.as_str();
-        if execution.call_succeeded && config.strategy == AgentRunStrategy::LinuxEnhanced {
-            used_external_content |= tool_result_uses_external_content(&tc.name, result_view);
-            if request_plan.reply_surface().accepts_tool_evidence(&tc.name)
-                && round_evidence_lines.len() < MAX_TOOL_EVIDENCE_ITEMS
-            {
-                if let Some(line) = build_tool_evidence_line(&tc.id, &tc.name, result_view) {
-                    round_evidence_lines.push(line);
-                }
-            } else {
-                omitted_evidence_count = omitted_evidence_count.saturating_add(1);
-            }
-        }
-        if execution.call_succeeded {
-            round_tool_success = true;
-            successful_tool_names.push(tc.name.clone());
-        }
-        if execution.protocol_violation {
-            let protocol_key = hash_tool_call(&tc.name, "tool_protocol_violation");
-            let protocol_count = tool_call_repeat.entry(protocol_key).or_insert(0);
-            *protocol_count = (*protocol_count).saturating_add(1);
-            protocol_repair_exhausted = *protocol_count > super::MAX_TOOL_PROTOCOL_REPAIR_ATTEMPTS;
-        }
-
-        let call_key = hash_tool_call(&tc.name, &tc.input);
-        let n = tool_call_repeat.entry(call_key).or_insert(0);
-        *n = (*n).saturating_add(1);
-        let repeat_count = *n as usize;
-        crate::platform::task_wdt::feed_current_task();
-        if i > 0
-            && push_bounded_utf8(
-                tool_result_user_content,
-                "\n",
-                MAX_TOOL_RESULTS_USER_MESSAGE_LEN,
-            )
+) {
+    let idx = state.call_index;
+    state.call_index = state.call_index.saturating_add(1);
+    state.had_mutating_effects |= execution.had_mutating_effects;
+    state.had_visible_outbound_side_effects |= execution.had_visible_outbound_side_effects;
+    if let Some(next_artifact_bundle) = execution.current_chat_primary_artifact {
+        if let Err(error) =
+            super::merge_reply_artifact_bundle(&mut state.artifact_bundle, next_artifact_bundle)
         {
-            truncated = true;
-            break;
-        }
-        if append_tool_result_block(
-            tool_result_user_content,
-            ToolResultBlock {
-                call_id: &tc.id,
-                tool_name: &tc.name,
-                status: tool_result_status_attr(!execution.call_succeeded),
-                failure: failure_kind_attr(execution.failure_kind),
-                repeat_count,
-                content: result_view,
-            },
-            MAX_TOOL_RESULTS_USER_MESSAGE_LEN,
-        ) {
-            truncated = true;
-            break;
-        }
-        if execution.blocker.is_some() {
-            break;
-        }
-        if protocol_repair_exhausted {
-            break;
+            state.blocker = Some(crate::agent::WorkflowBlocker::runtime_blocked(
+                error.to_string(),
+            ));
+            state.halted_early = true;
+            return;
         }
     }
+    if state.blocker.is_none() {
+        state.blocker = execution.blocker.clone();
+    }
+    let result_view = execution.result_owned.as_str();
+    if execution.call_succeeded && config.strategy == AgentRunStrategy::LinuxEnhanced {
+        state.used_external_content |= tool_result_uses_external_content(&tc.name, result_view);
+        if request_plan.reply_surface().accepts_tool_evidence(&tc.name)
+            && round_evidence_lines.len() < MAX_TOOL_EVIDENCE_ITEMS
+        {
+            if let Some(line) = build_tool_evidence_line(&tc.id, &tc.name, result_view) {
+                round_evidence_lines.push(line);
+            }
+        } else {
+            state.omitted_evidence_count = state.omitted_evidence_count.saturating_add(1);
+        }
+    }
+    if execution.call_succeeded {
+        state.round_tool_success = true;
+        state.successful_tool_names.push(tc.name.clone());
+    }
+    if execution.protocol_violation {
+        let protocol_key = hash_tool_call(&tc.name, "tool_protocol_violation");
+        let protocol_count = tool_call_repeat.entry(protocol_key).or_insert(0);
+        *protocol_count = (*protocol_count).saturating_add(1);
+        state.protocol_repair_exhausted =
+            *protocol_count > super::MAX_TOOL_PROTOCOL_REPAIR_ATTEMPTS;
+    }
 
-    ToolUseRoundExecutionOutput {
-        truncated,
-        round_tool_success,
-        used_external_content,
-        had_mutating_effects,
-        had_visible_outbound_side_effects,
-        protocol_repair_exhausted,
-        artifact_bundle,
-        omitted_evidence_count,
-        successful_tool_names,
-        blocker,
+    let call_key = hash_tool_call(&tc.name, &tc.input);
+    let n = tool_call_repeat.entry(call_key).or_insert(0);
+    *n = (*n).saturating_add(1);
+    let repeat_count = *n as usize;
+    crate::platform::task_wdt::feed_current_task();
+    if idx > 0
+        && push_bounded_utf8(
+            tool_result_user_content,
+            "\n",
+            MAX_TOOL_RESULTS_USER_MESSAGE_LEN,
+        )
+    {
+        state.truncated = true;
+        state.halted_early = true;
+        return;
+    }
+    if append_tool_result_block(
+        tool_result_user_content,
+        ToolResultBlock {
+            call_id: &tc.id,
+            tool_name: &tc.name,
+            status: tool_result_status_attr(!execution.call_succeeded),
+            failure: failure_kind_attr(execution.failure_kind),
+            repeat_count,
+            content: result_view,
+        },
+        MAX_TOOL_RESULTS_USER_MESSAGE_LEN,
+    ) {
+        state.truncated = true;
+        state.halted_early = true;
+        return;
+    }
+    if execution.blocker.is_some() || state.protocol_repair_exhausted {
+        state.halted_early = true;
     }
 }
 

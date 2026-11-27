@@ -102,6 +102,22 @@ pub fn body_prometheus(_ctx: &HandlerContext) -> Result<String, std::io::Error> 
         "beetle_storage_lock_contention_total {}\n",
         snap.storage_lock_contention_total
     ));
+    buf.push_str(&format!(
+        "beetle_harness_preemptions_total {}\n",
+        snap.harness_preemptions_total
+    ));
+    buf.push_str(&format!(
+        "beetle_harness_local_retries_total {}\n",
+        snap.harness_local_retries_total
+    ));
+    buf.push_str(&format!(
+        "beetle_harness_safety_denials_total {}\n",
+        snap.harness_safety_denials_total
+    ));
+    buf.push_str(&format!(
+        "beetle_harness_footprint_last_bytes {}\n",
+        snap.harness_footprint_last_bytes
+    ));
 
     Ok(buf)
 }

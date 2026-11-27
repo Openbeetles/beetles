@@ -44,6 +44,9 @@ pub enum Commands {
     /// Run diagnostic checks
     Doctor,
 
+    /// Serve policy-governed Beetle hardware/system tools over MCP JSON-RPC 2.0 stdio
+    McpServe,
+
     /// Inspect or control Linux release lifecycle
     Release {
         #[command(subcommand)]
@@ -100,6 +103,8 @@ mod tests {
     fn cli_accepts_run_subcommand() {
         let parsed = Cli::try_parse_from(["beetle", "run"]).expect("run should parse");
         assert!(matches!(parsed.command, Commands::Run { .. }));
+        let mcp = Cli::try_parse_from(["beetle", "mcp-serve"]).expect("mcp-serve should parse");
+        assert!(matches!(mcp.command, Commands::McpServe));
     }
 
     #[test]

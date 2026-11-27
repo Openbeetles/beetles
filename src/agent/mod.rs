@@ -8,6 +8,7 @@ mod counterfactual;
 mod deliberation;
 mod delivery;
 mod final_reply;
+pub mod harness;
 mod r#loop;
 mod reasoning_intent;
 mod reply_surface;

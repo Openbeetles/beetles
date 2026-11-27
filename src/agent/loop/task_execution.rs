@@ -406,8 +406,38 @@ pub(super) fn try_run_task_execution(
     let mut any_tool_used = false;
     let mut external_content_used = false;
     let mut max_react_rounds = 0u32;
+    let mut executed_task_steps = 0u8;
+    let mut task_hw_guard = crate::agent::harness::BeetleHardwareGuard::new(msg.channel.as_ref());
+    let task_tier = crate::agent::harness::workload_tier_for_ingress(msg.ingress);
 
     loop {
+        use crate::agent::harness::HardwareGuard as _;
+        task_hw_guard.kick_watchdog();
+        let preempt_reason = match task_hw_guard.poll_irq(task_tier) {
+            Some(crate::agent::harness::Irq::Preempt(reason)) => Some(reason),
+            Some(crate::agent::harness::Irq::HardAbort) => {
+                Some(crate::agent::harness::PreemptReason::ResourceCritical)
+            }
+            None => task_hw_guard
+                .admit_step(task_tier, executed_task_steps)
+                .err(),
+        };
+        if let Some(reason) = preempt_reason {
+            let summary = format!("task suspended at step boundary ({reason:?})");
+            record.run.status = TaskRunStatus::PartialComplete;
+            record.run.failure_reason.clone_from(&summary);
+            record.run.final_summary.clone_from(&summary);
+            record.run.updated_at = crate::util::current_unix_secs();
+            super::task_execution_support::persist_task_run_record(
+                config.runtime.task_run_store.as_ref(),
+                &record,
+                "step_preempted",
+            );
+            workflow_blocker = Some(crate::agent::WorkflowBlocker::retry_later(summary));
+            break;
+        }
+        executed_task_steps = executed_task_steps.saturating_add(1);
+
         let step_index = record
             .plan
             .ordered_steps

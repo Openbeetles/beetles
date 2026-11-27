@@ -10,9 +10,9 @@ use crate::platform::http_server::router::catalog::{
     HttpRouteSpec, OperatorRouteAccess, RouteMethod, ROUTE_CHANNEL_CONNECTIVITY,
     ROUTE_CONFIG_AUDIO, ROUTE_CONFIG_CHANNELS, ROUTE_CONFIG_DISPLAY, ROUTE_CONFIG_HARDWARE,
     ROUTE_CONFIG_LLM, ROUTE_CONFIG_RESET, ROUTE_CONFIG_SYSTEM, ROUTE_DIAGNOSE,
-    ROUTE_HARDWARE_DISCOVERY, ROUTE_MEMORY_MAINTENANCE, ROUTE_MEMORY_STATUS, ROUTE_METRICS,
-    ROUTE_OPERATOR_STATUS, ROUTE_OPERATOR_WINDOW, ROUTE_RESOURCE, ROUTE_RESTART, ROUTE_SESSIONS,
-    ROUTE_SKILLS, ROUTE_SYSTEM_INFO, ROUTE_TOOLS,
+    ROUTE_HARDWARE_DISCOVERY, ROUTE_MCP, ROUTE_MEMORY_MAINTENANCE, ROUTE_MEMORY_STATUS,
+    ROUTE_METRICS, ROUTE_OPERATOR_STATUS, ROUTE_OPERATOR_WINDOW, ROUTE_RESOURCE, ROUTE_RESTART,
+    ROUTE_SESSIONS, ROUTE_SKILLS, ROUTE_SYSTEM_INFO, ROUTE_TOOLS,
 };
 use crate::platform::pairing;
 use crate::platform::ConfigStore;
@@ -76,9 +76,9 @@ fn route_auth_response(
         | (RouteMethod::Post, ROUTE_SKILLS)
         | (RouteMethod::Post, ROUTE_RESTART)
         | (RouteMethod::Post, ROUTE_CONFIG_RESET) => require_pairing_csrf(store, uri, headers),
-        (RouteMethod::Get, ROUTE_HARDWARE_DISCOVERY) | (RouteMethod::Get, ROUTE_SESSIONS) => {
-            require_pairing_code(store, uri, headers)
-        }
+        (RouteMethod::Get, ROUTE_HARDWARE_DISCOVERY)
+        | (RouteMethod::Get, ROUTE_SESSIONS)
+        | (RouteMethod::Post, ROUTE_MCP) => require_pairing_code(store, uri, headers),
         (RouteMethod::Get, ROUTE_OPERATOR_STATUS)
         | (RouteMethod::Get, ROUTE_METRICS)
         | (RouteMethod::Get, ROUTE_RESOURCE)

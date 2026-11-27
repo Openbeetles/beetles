@@ -116,7 +116,7 @@ impl WssConnection for LinuxWssConnection {
 
     fn send_text(&mut self, text: &str) -> Result<()> {
         self.ws
-            .send(Message::Text(text.to_string()))
+            .send(Message::Text(text.into()))
             .map_err(|e| map_tungstenite("wss_linux_send", e))?;
         Ok(())
     }
@@ -136,7 +136,7 @@ impl WssConnection for LinuxWssConnection {
             });
         }
         self.ws
-            .send(Message::Binary(data))
+            .send(Message::Binary(data.into()))
             .map_err(|e| map_tungstenite("wss_linux_send", e))?;
         Ok(())
     }
@@ -163,10 +163,12 @@ impl WssConnection for LinuxWssConnection {
 
             match self.ws.read() {
                 Ok(Message::Binary(b)) => {
-                    return Ok(Some(WssEvent::Binary(WssBinary::from_vec(b))));
+                    return Ok(Some(WssEvent::Binary(WssBinary::from_vec(b.into()))));
                 }
                 Ok(Message::Text(t)) => {
-                    return Ok(Some(WssEvent::Binary(WssBinary::from_vec(t.into_bytes()))));
+                    return Ok(Some(WssEvent::Binary(WssBinary::from_vec(
+                        tungstenite::Bytes::from(t).into(),
+                    ))));
                 }
                 Ok(Message::Ping(payload)) => {
                     if let Err(e) = self.ws.send(Message::Pong(payload)) {
@@ -303,4 +305,76 @@ fn tcp_connect_with_timeout(url: &str, timeout_secs: u64) -> Result<TcpStream> {
 
     TcpStream::connect_timeout(&addr, Duration::from_secs(timeout_secs))
         .map_err(|e| map_io("wss_linux_tcp_connect", e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::net::TcpListener;
+    use tungstenite::protocol::frame::coding::CloseCode;
+    use tungstenite::protocol::CloseFrame;
+
+    #[test]
+    fn linux_wss_connection_roundtrips_text_binary_ping_and_close_over_loopback() {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind loopback");
+        let addr = listener.local_addr().expect("local addr");
+
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().expect("accept client");
+            let mut ws = tungstenite::accept(stream).expect("accept ws handshake");
+
+            let text_msg = ws.read().expect("read text");
+            assert_eq!(text_msg, Message::Text("hello".into()));
+
+            let bin_msg = ws.read().expect("read binary");
+            assert_eq!(bin_msg, Message::Binary(vec![1u8, 2, 3].into()));
+
+            ws.send(Message::Ping(vec![9u8, 8].into()))
+                .expect("send ping");
+            ws.send(Message::Text("server-text".into()))
+                .expect("send server text");
+            let pong = ws.read().expect("read client pong");
+            assert_eq!(pong, Message::Pong(vec![9u8, 8].into()));
+
+            ws.send(Message::Binary(vec![4u8, 5].into()))
+                .expect("send server binary");
+            ws.close(Some(CloseFrame {
+                code: CloseCode::Normal,
+                reason: "bye".into(),
+            }))
+            .expect("send close");
+            let _ = ws.flush();
+        });
+
+        let mut conn =
+            connect_linux_wss(&format!("ws://{addr}/gateway")).expect("connect loopback ws");
+        conn.send_text("hello").expect("send text");
+        conn.send_binary(&[1, 2, 3]).expect("send binary");
+
+        let first = conn
+            .recv_timeout(Duration::from_secs(2))
+            .expect("recv text")
+            .expect("some text event");
+        assert!(matches!(first, WssEvent::Binary(ref b) if b.as_slice() == b"server-text"));
+
+        let second = conn
+            .recv_timeout(Duration::from_secs(2))
+            .expect("recv binary")
+            .expect("some binary event");
+        assert!(matches!(second, WssEvent::Binary(ref b) if b.as_slice() == [4, 5]));
+
+        let closed = conn
+            .recv_timeout(Duration::from_secs(2))
+            .expect("recv close")
+            .expect("some close event");
+        assert!(matches!(
+            closed,
+            WssEvent::Closed(Some(WssCloseInfo {
+                code: Some(1000),
+                reason: Some(ref r),
+            })) if r == "bye"
+        ));
+
+        server.join().expect("server thread");
+    }
 }

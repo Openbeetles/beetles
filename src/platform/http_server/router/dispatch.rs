@@ -939,6 +939,23 @@ fn dispatch_impl(
                 body.into_bytes(),
             ))
         }
+        Some(RouteHandler::McpPost) => {
+            if let Some(r) = auth::require_pairing_code(store, uri, &incoming.headers) {
+                return Ok(api_to_out(r));
+            }
+            let body_str = read_route_body(&incoming.body, route_body_mode)?;
+            let resp_bytes = handlers::mcp::post_frame(ctx, body_str);
+            if resp_bytes.is_empty() {
+                Ok(OutgoingResponse::json(
+                    202,
+                    "Accepted",
+                    CORS_HEADERS,
+                    b"{}".to_vec(),
+                ))
+            } else {
+                Ok(OutgoingResponse::json(200, "OK", CORS_HEADERS, resp_bytes))
+            }
+        }
         Some(RouteHandler::CsrfTokenGet) => {
             let body = handlers::csrf_token::body(ctx)
                 .map_err(|e| err_other("http_router_dispatch", e))?;

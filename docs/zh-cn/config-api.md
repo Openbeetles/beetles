@@ -1075,6 +1075,14 @@ ESP 嵌入式说明：`/api/tools` 在激活后保持可用。它仍要求设备
 ]
 ```
 
+**POST /api/mcp**
+
+用途：以标准 MCP（Model Context Protocol）JSON-RPC 2.0 请求帧发现并调用当前设备对外授权开放的工具（支持 `initialize`、`ping`、`tools/list`、`tools/call`）。Linux 端也可直接运行 `beetle mcp-serve` 使用标准输入输出（stdio）接入桌面或主控 MCP 客户端。
+
+鉴权：`配对码`（请求头 `X-Pairing-Code` 或查询参数 `?code=`）
+
+ESP 嵌入式说明：在 ESP 设备上调用该接口前需先通过 `POST /api/operator/window` 开启临时运维诊断窗口，且实时语音独占期间暂不接受调用。
+
 **GET /api/skills**
 
 用途：列出程序内置静态技能，或读取单个内置技能内容。运行时学习技能和能力原子不在此列表中。
