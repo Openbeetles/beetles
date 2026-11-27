@@ -15,7 +15,7 @@ export type FirmwareFlashUpdatePartKind =
 export type FlashDeviceInfo = {
   chipName: string;
   chipDescription: string;
-  flashSize: string;
+  flashSize: string | null;
   psramSize: string | null;
   features: string[];
 };
@@ -99,11 +99,13 @@ export function normalizeMemorySize(size: string): string {
   return size.replace(/\s+/g, "").toUpperCase();
 }
 
-export function formatMemorySize(size: string): string {
+export function formatMemorySize(size: string | null): string {
+  if (size == null || size.trim() === "") return "Unknown";
   return normalizeMemorySize(size).replace(/(\d+(?:\.\d+)?)(KB|MB)$/u, "$1 $2");
 }
 
-export function parseMemorySizeBytes(size: string): number | null {
+export function parseMemorySizeBytes(size: string | null): number | null {
+  if (size == null || size.trim() === "") return null;
   const match = normalizeMemorySize(size).match(/^(\d+(?:\.\d+)?)(KB|MB)$/u);
   if (match?.[1] == null || match[2] == null) return null;
   const value = Number(match[1]);
@@ -122,6 +124,15 @@ export function extractMemoryFeature(features: string[], kind: "Flash" | "PSRAM"
   return null;
 }
 
+export function resolveDetectedFlashSize(
+  detectedFlashSize: string | undefined,
+  features: string[],
+): string | null {
+  const normalized = detectedFlashSize?.trim();
+  if (normalized) return normalized;
+  return extractMemoryFeature(features, "Flash");
+}
+
 export function formatFlashDeviceLabel(info: FlashDeviceInfo): string {
   const parts = [
     info.chipDescription,
@@ -134,11 +145,13 @@ export function formatFlashDeviceLabel(info: FlashDeviceInfo): string {
 }
 
 export function resolveFlashBoard(info: FlashDeviceInfo): FlashBoard | null {
+  const flashSize = info.flashSize;
+  if (flashSize == null || flashSize.trim() === "") return null;
   return (
     FLASH_BOARD_OPTIONS.find(
       (board) =>
         board.chipName === info.chipName &&
-        normalizeMemorySize(board.flashSize) === normalizeMemorySize(info.flashSize),
+        normalizeMemorySize(board.flashSize) === normalizeMemorySize(flashSize),
     ) ?? null
   );
 }

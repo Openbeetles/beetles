@@ -38,6 +38,7 @@ import {
   nextFlashDeviceSelectionAfterFailure,
   normalizeMemorySize,
   parseMemorySizeBytes,
+  resolveDetectedFlashSize,
   resolveFlashBoard,
   shouldCloseFirmwareFlashDialog,
   shouldEraseBeforeFirmwareFlash,
@@ -565,11 +566,11 @@ function createEspLoader(port: SerialPortLike) {
 async function readFlashDeviceInfo(loader: ESPLoader): Promise<FlashDeviceInfo> {
   const chipDescription = await loader.main();
   const features = await loader.chip.getChipFeatures(loader);
-  const flashSize = await loader.detectFlashSize();
+  const detectedFlashSize = await loader.detectFlashSize();
   return {
     chipName: loader.chip.CHIP_NAME,
     chipDescription,
-    flashSize,
+    flashSize: resolveDetectedFlashSize(detectedFlashSize, features),
     psramSize: extractMemoryFeature(features, "PSRAM"),
     features,
   };

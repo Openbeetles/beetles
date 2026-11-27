@@ -452,6 +452,34 @@ pub fn build() -> Result<EspIdfBuildOutput> {
     // what build directory it sets, so we hard-code it.
     let cmake_build_dir = out_dir.join("build");
 
+    // ESP-IDF 6.0 `tools/cmake/toolchain_flags.cmake` calls `file(STRINGS ...)` without
+    // `ENCODING UTF-8`, which splits non-ASCII workspace paths (e.g. `-specs=.../picolibc.specs`)
+    // into broken lines across response files (`toolchain/cflags`, etc.). Patch idempotently.
+    let toolchain_flags_cmake = path_buf![
+        &idf.esp_idf_dir.path(),
+        "tools",
+        "cmake",
+        "toolchain_flags.cmake"
+    ];
+    if let Ok(tf_src) = fs::read_to_string(&toolchain_flags_cmake) {
+        const RAW_STRINGS_CALL: &str = "file(STRINGS \"${file_path}\" existing_lines)";
+        const UTF8_STRINGS_CALL: &str =
+            "file(STRINGS \"${file_path}\" existing_lines ENCODING UTF-8)";
+        if tf_src.contains(RAW_STRINGS_CALL) {
+            let patched = tf_src.replace(RAW_STRINGS_CALL, UTF8_STRINGS_CALL);
+            let _ = fs::write(&toolchain_flags_cmake, patched);
+        }
+    }
+    let cached_cflags = cmake_build_dir.join("toolchain").join("cflags");
+    if let Ok(cflags_src) = fs::read_to_string(&cached_cflags) {
+        if cflags_src
+            .lines()
+            .any(|line| !line.is_empty() && !line.starts_with('-') && !line.starts_with("\"-"))
+        {
+            let _ = fs::remove_dir_all(cmake_build_dir.join("toolchain"));
+        }
+    }
+
     let query = cmake::Query::new(
         &cmake_build_dir,
         "cargo",

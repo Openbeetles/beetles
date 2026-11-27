@@ -8,6 +8,7 @@ import {
   formatFlashDeviceLabel,
   isFirmwareFlashUpdatePartKind,
   nextFlashDeviceSelectionAfterFailure,
+  resolveDetectedFlashSize,
   resolveFlashBoard,
   shouldCloseFirmwareFlashDialog,
   shouldEraseBeforeFirmwareFlash,
@@ -68,6 +69,27 @@ test("extractMemoryFeature parses esptool-js feature strings", () => {
   assert.equal(
     extractMemoryFeature(["Embedded Flash 16MB (GD)"], "Flash"),
     "16MB",
+  );
+});
+
+test("resolveDetectedFlashSize prefers loader probe and falls back to chip features", () => {
+  assert.equal(
+    resolveDetectedFlashSize("16MB", ["Embedded Flash 8MB"]),
+    "16MB",
+  );
+  assert.equal(
+    resolveDetectedFlashSize(undefined, ["Wi-Fi", "Embedded Flash 16MB (GD)"]),
+    "16MB",
+  );
+  assert.equal(resolveDetectedFlashSize(undefined, ["Wi-Fi", "BLE"]), null);
+});
+
+test("unknown flash size is rejected for board resolution and labeled explicitly", () => {
+  const unknownDevice = deviceInfo({ flashSize: null });
+  assert.equal(resolveFlashBoard(unknownDevice), null);
+  assert.equal(
+    formatFlashDeviceLabel(unknownDevice),
+    "ESP32-S3 (QFN56) (revision v0.2) · Flash Unknown",
   );
 });
 
